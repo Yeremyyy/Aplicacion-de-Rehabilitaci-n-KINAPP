@@ -78,8 +78,14 @@ public class UsuarioController {
                     datos.put("ubicacion", ubicacion);
                     datos.put("creadoEn", ServerValue.TIMESTAMP);
 
-                    referenciaUsuario(firebaseUser.getUid())
-                            .setValue(datos)
+                    Map<String, Object> actualizaciones = new HashMap<>();
+                    actualizaciones.put("usuarios/" + firebaseUser.getUid(), datos);
+                    if (Usuario.ROL_ESPECIALISTA.equals(rol)) {
+                        actualizaciones.put("especialistas/" + firebaseUser.getUid() + "/nombre", nombre);
+                    }
+
+                    FirebaseDatabase.getInstance().getReference()
+                            .updateChildren(actualizaciones)
                             .addOnSuccessListener(sinUso -> {
                                 usuarioActual = new Usuario(firebaseUser.getUid(), correo, nombre,
                                         fechaNac, "", rol, null);
@@ -301,5 +307,18 @@ public class UsuarioController {
             return "Sin conexión a internet";
         }
         return "No se pudo actualizar la contraseña";
+    }
+    /**
+     * Actualiza en memoria el especialista asignado al usuario con sesión activa.
+     *
+     * @param especialistaId Identificador del especialista elegido.
+     */
+    public static void establecerEspecialista(String especialistaId) {
+        if (usuarioActual == null) {
+            return;
+        }
+        usuarioActual = new Usuario(usuarioActual.getUid(), usuarioActual.getCorreo(),
+                usuarioActual.getNombre(), usuarioActual.getFechaNac(), usuarioActual.getTelefono(),
+                usuarioActual.getRol(), especialistaId);
     }
 }
