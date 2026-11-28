@@ -5,6 +5,8 @@ import android.os.Bundle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.kinapp.controlador.UsuarioController;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.example.kinapp.R;
 import com.example.kinapp.controlador.RutinaAdapter;
@@ -16,7 +18,7 @@ import java.util.List;
  * Lista las rutinas disponibles en un RecyclerView y ofrece la navegación inferior. En este avance
  * las rutinas son datos de ejemplo; el catálogo real se incorporará en una etapa posterior.
  */
-public class RutinasActivity extends AppCompatActivity {
+public class RutinasActivity extends ActividadAutenticada {
 
     private RecyclerView recyclerRutinas;
     private BottomNavigationView bottomNav;
@@ -31,6 +33,9 @@ public class RutinasActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (UsuarioController.getUsuarioActual() == null) {
+            return;
+        }
         setContentView(R.layout.activity_rutinas);
 
         recyclerRutinas = findViewById(R.id.recycler_rutinas);

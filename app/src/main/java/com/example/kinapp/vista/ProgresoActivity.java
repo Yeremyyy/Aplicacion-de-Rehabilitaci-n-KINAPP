@@ -9,6 +9,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.kinapp.controlador.ProgresoController;
+import com.example.kinapp.controlador.UsuarioController;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.example.kinapp.R;
 
@@ -20,7 +21,7 @@ import java.util.Locale;
  * Actividad encargada de visualizar las métricas de rendimiento,
  * racha de días, porcentaje de adherencia y progreso detallado por ejercicio del paciente.
  */
-public class ProgresoActivity extends AppCompatActivity {
+public class ProgresoActivity extends ActividadAutenticada {
 
     private ImageView btnVolver;
     private TextView txtAdherencia;
@@ -43,6 +44,9 @@ public class ProgresoActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (UsuarioController.getUsuarioActual() == null) {
+            return;
+        }
         setContentView(R.layout.activity_progreso);
 
         btnVolver = findViewById(R.id.btn_volver_progreso);

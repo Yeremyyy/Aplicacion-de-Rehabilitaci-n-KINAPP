@@ -35,7 +35,7 @@ import com.google.firebase.database.ValueEventListener;
  * Gestiona la navegación inferior, la visualización de rutinas asignadas
  * y el sistema de activación de notificaciones locales.
  */
-public class PanelActivity extends AppCompatActivity {
+public class PanelActivity extends ActividadAutenticada {
 
     private static final int REQUEST_NOTIFICATION_PERMISSION = 101;
     private BottomNavigationView bottomNav;
@@ -61,6 +61,9 @@ public class PanelActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (UsuarioController.getUsuarioActual() == null) {
+            return;
+        }
         setContentView(R.layout.activity_panel);
 
         txtNombreUsuario = findViewById(R.id.txt_nombreUsuario);

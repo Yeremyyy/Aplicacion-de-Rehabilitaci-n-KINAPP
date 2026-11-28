@@ -24,7 +24,7 @@ import android.view.WindowManager;
  * Actividad encargada de gestionar la información de perfil del usuario,
  * actualización de datos personales, preferencias del sistema y cierre de sesión.
  */
-public class PerfilActivity extends AppCompatActivity {
+public class PerfilActivity extends ActividadAutenticada {
 
     private TextView txtNombre;
     private TextView txtCorreo;
@@ -49,6 +49,9 @@ public class PerfilActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (UsuarioController.getUsuarioActual() == null) {
+            return;
+        }
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_perfil);
 

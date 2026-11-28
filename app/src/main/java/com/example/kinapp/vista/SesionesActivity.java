@@ -13,13 +13,14 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.kinapp.R;
 import com.example.kinapp.controlador.SesionController;
+import com.example.kinapp.controlador.UsuarioController;
 import com.example.kinapp.modelo.Sesion;
 
 /**
  * Pantalla "Mis sesiones". Muestra el historial local de sesiones guardado en SQLite y permite
  * valorar cada sesión (actualizar) y eliminarla, completando las cuatro operaciones CRUD.
  */
-public class SesionesActivity extends AppCompatActivity implements SesionAdapter.OnSesionListener {
+public class SesionesActivity extends ActividadAutenticada implements SesionAdapter.OnSesionListener {
 
     private SesionAdapter adaptador;
     private TextView txtVacio;
@@ -33,6 +34,9 @@ public class SesionesActivity extends AppCompatActivity implements SesionAdapter
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (UsuarioController.getUsuarioActual() == null) {
+            return;
+        }
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_sesiones);
 
