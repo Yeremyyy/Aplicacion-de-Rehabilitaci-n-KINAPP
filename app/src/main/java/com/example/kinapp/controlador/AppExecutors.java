@@ -27,7 +27,7 @@ public class AppExecutors {
     public static AppExecutors getInstance() {
         if (instance == null) {
             instance = new AppExecutors(
-                    Executors.newFixedThreadPool(THREAD_COUNT),
+                    Executors.newSingleThreadExecutor(),
                     new MainThreadExecutor()
             );
         }
