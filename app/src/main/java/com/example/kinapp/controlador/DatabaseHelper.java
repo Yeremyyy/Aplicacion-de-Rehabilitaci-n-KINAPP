@@ -14,7 +14,7 @@ import com.example.kinapp.modelo.UsuarioContract.UsuarioEntry;
  */
 public class DatabaseHelper extends SQLiteOpenHelper {
 
-    public static final int DATABASE_VERSION = 3;
+    public static final int DATABASE_VERSION = 4;
     public static final String DATABASE_NAME = "KinApp.db";
 
     private static final String SQL_CREATE_ENTRIES =
@@ -35,7 +35,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                     RutinaEntry._ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
                     RutinaEntry.COLUMN_CORREO + " TEXT, " +
                     RutinaEntry.COLUMN_FECHA + " TEXT, " +
-                    RutinaEntry.COLUMN_TIPO + " TEXT)";
+                    RutinaEntry.COLUMN_TIPO + " TEXT, " +
+                    RutinaEntry.COLUMN_REPETICIONES + " INTEGER DEFAULT 0, " +
+                    RutinaEntry.COLUMN_DURACION + " INTEGER DEFAULT 0, " +
+                    RutinaEntry.COLUMN_VALORACION + " INTEGER DEFAULT 0)";
 
     private static final String SQL_DELETE_HISTORIAL =
             "DROP TABLE IF EXISTS " + RutinaEntry.TABLE_NAME;
