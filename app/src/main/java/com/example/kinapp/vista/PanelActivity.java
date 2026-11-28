@@ -81,7 +81,7 @@ public class PanelActivity extends AppCompatActivity {
         }
 
         btnNotificaciones.setOnClickListener(v -> verificarYDispararNotificacion());
-        btnCatalogo.setOnClickListener(v -> mostrarToastEnDesarrollo());
+        btnCatalogo.setOnClickListener(v -> startActivity(new Intent(PanelActivity.this, SesionesActivity.class)));
         btnMensajes.setOnClickListener(v -> mostrarToastEnDesarrollo());
 
         btnCamara.setOnClickListener(v -> abrirCalibracion());
