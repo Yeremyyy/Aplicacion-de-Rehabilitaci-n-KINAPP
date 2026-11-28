@@ -18,6 +18,7 @@ import com.example.kinapp.controlador.ProgresoController;
 import java.util.Locale;
 import android.view.WindowManager;
 import com.example.kinapp.controlador.RutinaController;
+import com.example.kinapp.controlador.SesionController;
 import com.example.kinapp.controlador.UsuarioController;
 import com.example.kinapp.modelo.RutinaAsignada;
 import com.example.kinapp.modelo.Usuario;
@@ -83,7 +84,7 @@ public class ResumenRutinaActivity extends AppCompatActivity {
 
         btnFinalizarGuardar.setOnClickListener(v -> {
             btnFinalizarGuardar.setEnabled(false);
-            ProgresoController.guardarRutinaCompletada(this, "Sentadillas", guardado -> {
+            SesionController.guardarSesion(this, repeticiones, duracionSeg, guardado -> {
                 if (guardado) {
                     Usuario usuario = UsuarioController.getUsuarioActual();
                     if (usuario != null) {
