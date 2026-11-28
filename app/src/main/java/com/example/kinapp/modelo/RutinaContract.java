@@ -20,5 +20,13 @@ public final class RutinaContract {
         public static final String COLUMN_CORREO = "correo";
         public static final String COLUMN_FECHA = "fecha";
         public static final String COLUMN_TIPO = "tipo";
+        /** Columna con la cantidad de repeticiones realizadas en la sesión. */
+        public static final String COLUMN_REPETICIONES = "repeticiones";
+
+        /** Columna con la duración de la sesión en segundos. */
+        public static final String COLUMN_DURACION = "duracion_seg";
+
+        /** Columna con la valoración del paciente, de 0 a 5 estrellas. */
+        public static final String COLUMN_VALORACION = "valoracion";
     }
 }
