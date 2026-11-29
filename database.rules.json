@@ -1,0 +1,156 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "usuarios": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('usuarios').child($uid).child('especialistaId').val() === auth.uid)",
+        ".write": "auth != null && auth.uid === $uid",
+        "nombre": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+        },
+        "correo": {
+          ".validate": "newData.isString() && newData.val().length <= 150"
+        },
+        "rol": {
+          ".validate": "newData.isString() && (newData.val() === 'paciente' || newData.val() === 'especialista') && (!data.exists() || data.val() === newData.val())"
+        },
+        "fechaNac": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "telefono": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "ubicacion": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "especialistaId": {
+          ".validate": "newData.isString() && root.child('especialistas').child(newData.val()).exists()"
+        },
+        "creadoEn": {
+          ".validate": "newData.isNumber()"
+        },
+        "$otro": {
+          ".validate": false
+        }
+      }
+    },
+
+    "especialistas": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        "nombre": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+        },
+        "$otro": {
+          ".validate": false
+        }
+      }
+    },
+
+    "pacientesDeEspecialista": {
+      "$especialistaId": {
+        ".read": "auth != null && auth.uid === $especialistaId",
+        "$pacienteId": {
+          ".write": "auth != null && auth.uid === $pacienteId && root.child('especialistas').child($especialistaId).exists()",
+          "nombre": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+          },
+          "$otro": {
+            ".validate": false
+          }
+        }
+      }
+    },
+
+    "rutinasAsignadas": {
+      "$pacienteId": {
+        ".read": "auth != null && (auth.uid === $pacienteId || root.child('usuarios').child($pacienteId).child('especialistaId').val() === auth.uid)",
+        "$rutinaId": {
+          ".write": "auth != null && root.child('usuarios').child($pacienteId).child('especialistaId').val() === auth.uid",
+          "ejercicio": {
+            ".validate": "newData.isString() && newData.val().length <= 50"
+          },
+          "repeticiones": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+          },
+          "estado": {
+            ".write": "auth != null && auth.uid === $pacienteId && data.exists()",
+            ".validate": "newData.isString() && (newData.val() === 'pendiente' || newData.val() === 'completada')"
+          },
+          "especialistaId": {
+            ".validate": "newData.isString()"
+          },
+          "creadaEn": {
+            ".validate": "newData.isNumber()"
+          },
+          "$otro": {
+            ".validate": false
+          }
+        }
+      }
+    },
+
+    "sesiones": {
+      "$pacienteId": {
+        ".read": "auth != null && (auth.uid === $pacienteId || root.child('usuarios').child($pacienteId).child('especialistaId').val() === auth.uid)",
+        "$sesionId": {
+          ".write": "auth != null && auth.uid === $pacienteId",
+          "rutinaId": {
+            ".validate": "newData.isString()"
+          },
+          "ejercicio": {
+            ".validate": "newData.isString() && newData.val().length <= 50"
+          },
+          "repeticiones": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+          },
+          "meta": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+          },
+          "duracionSeg": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "correcciones": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "fecha": {
+            ".validate": "newData.isString() && newData.val().length === 10"
+          },
+          "creadaEn": {
+            ".validate": "newData.isNumber()"
+          },
+          "$otro": {
+            ".validate": false
+          }
+        }
+      }
+    },
+
+    "chats": {
+      "$pacienteId": {
+        "mensajes": {
+          ".read": "auth != null && (auth.uid === $pacienteId || root.child('usuarios').child($pacienteId).child('especialistaId').val() === auth.uid)",
+          "$mensajeId": {
+            ".write": "auth != null && !data.exists() && (auth.uid === $pacienteId || root.child('usuarios').child($pacienteId).child('especialistaId').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['autorId', 'texto', 'enviadoEn'])",
+            "autorId": {
+              ".validate": "newData.val() === auth.uid"
+            },
+            "texto": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+            },
+            "enviadoEn": {
+              ".validate": "newData.isNumber()"
+            },
+            "$otro": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    }
+  }
+}
