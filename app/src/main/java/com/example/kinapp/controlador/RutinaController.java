@@ -41,6 +41,13 @@ public class RutinaController {
     }
 
     /**
+     * Callback que recibe el resumen de las sesiones de un paciente cada vez que cambian.
+     */
+    public interface OnResumenListener {
+        void onResumen(int totalSesiones, String ultimaFecha, double correccionesPromedio);
+    }
+
+    /**
      * Registra un ValueEventListener que entrega en tiempo real la rutina pendiente más reciente
      * del paciente, o null si no tiene ninguna. Debe liberarse con {@link #dejarDeEscuchar}.
      *
@@ -175,5 +182,61 @@ public class RutinaController {
         if (callback != null) {
             callback.onResult(exito);
         }
+    }
+    /**
+     * Registra un ValueEventListener que entrega en tiempo real el resumen de las sesiones de un
+     * paciente: total, fecha de la última y promedio de correcciones. Debe liberarse con
+     * {@link #dejarDeEscucharSesiones}.
+     *
+     * @param pacienteUid Identificador del paciente.
+     * @param oyente      Callback que recibe el resumen cada vez que los datos cambian.
+     * @return El escuchador registrado, necesario para liberarlo después.
+     */
+    public static ValueEventListener escucharResumenSesiones(String pacienteUid, OnResumenListener oyente) {
+        ValueEventListener escuchador = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                int total = 0;
+                long sumaCorrecciones = 0;
+                String ultimaFecha = "";
+                for (DataSnapshot hijo : snapshot.getChildren()) {
+                    total++;
+                    Long correcciones = hijo.child("correcciones").getValue(Long.class);
+                    sumaCorrecciones += correcciones != null ? correcciones : 0L;
+                    String fecha = hijo.child("fecha").getValue(String.class);
+                    if (fecha != null && fecha.compareTo(ultimaFecha) > 0) {
+                        ultimaFecha = fecha;
+                    }
+                }
+                oyente.onResumen(total, ultimaFecha, total == 0 ? 0 : (double) sumaCorrecciones / total);
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                oyente.onResumen(0, "", 0);
+            }
+        };
+        referenciaSesiones(pacienteUid).addValueEventListener(escuchador);
+        return escuchador;
+    }
+
+    /**
+     * Elimina un escuchador registrado con {@link #escucharResumenSesiones}.
+     *
+     * @param pacienteUid Identificador del paciente cuyo nodo se escuchaba.
+     * @param escuchador  Escuchador devuelto al registrarlo.
+     */
+    public static void dejarDeEscucharSesiones(String pacienteUid, ValueEventListener escuchador) {
+        referenciaSesiones(pacienteUid).removeEventListener(escuchador);
+    }
+
+    /**
+     * Obtiene la referencia al nodo de sesiones de un paciente.
+     *
+     * @param pacienteUid Identificador del paciente.
+     * @return Referencia a "sesiones/{pacienteUid}".
+     */
+    private static DatabaseReference referenciaSesiones(String pacienteUid) {
+        return FirebaseDatabase.getInstance().getReference(NODO_SESIONES).child(pacienteUid);
     }
 }
