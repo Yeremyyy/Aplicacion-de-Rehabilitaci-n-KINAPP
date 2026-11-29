@@ -10,6 +10,9 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import android.content.Intent;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.example.kinapp.R;
 import com.example.kinapp.controlador.SesionController;
@@ -24,6 +27,7 @@ public class SesionesActivity extends ActividadAutenticada implements SesionAdap
 
     private SesionAdapter adaptador;
     private TextView txtVacio;
+    private List<Sesion> sesionesActuales = new ArrayList<>();
 
     /**
      * Inicializa la lista, el botón de volver y el mensaje de lista vacía.
@@ -47,6 +51,7 @@ public class SesionesActivity extends ActividadAutenticada implements SesionAdap
         lista.setAdapter(adaptador);
 
         findViewById(R.id.btn_volver_sesiones).setOnClickListener(v -> finish());
+        findViewById(R.id.btn_compartir_sesiones).setOnClickListener(v -> compartirProgreso());
     }
 
     /**
@@ -63,6 +68,7 @@ public class SesionesActivity extends ActividadAutenticada implements SesionAdap
      */
     private void cargarSesiones() {
         SesionController.listarSesiones(this, sesiones -> {
+            sesionesActuales = sesiones;
             adaptador.setSesiones(sesiones);
             txtVacio.setVisibility(sesiones.isEmpty() ? View.VISIBLE : View.GONE);
         });
@@ -103,5 +109,30 @@ public class SesionesActivity extends ActividadAutenticada implements SesionAdap
                         }))
                 .setNegativeButton("Cancelar", (dialogo, which) -> dialogo.cancel())
                 .show();
+    }
+    /**
+     * Comparte un resumen del progreso con otra aplicación mediante un Intent implícito
+     * (ACTION_SEND), que abre el selector de apps del sistema.
+     */
+    private void compartirProgreso() {
+        if (sesionesActuales.isEmpty()) {
+            Toast.makeText(this, "Aún no tienes sesiones para compartir", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        int totalRepeticiones = 0;
+        for (Sesion sesion : sesionesActuales) {
+            totalRepeticiones += sesion.getRepeticiones();
+        }
+
+        String resumen = "Mi progreso en KinApp: " + sesionesActuales.size() + " sesiones completadas, "
+                + totalRepeticiones + " sentadillas en total. Última sesión: "
+                + sesionesActuales.get(0).getFecha() + ".";
+
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_SUBJECT, "Mi progreso en KinApp");
+        intent.putExtra(Intent.EXTRA_TEXT, resumen);
+        startActivity(Intent.createChooser(intent, "Compartir mi progreso"));
     }
 }
