@@ -13,6 +13,7 @@ import com.example.kinapp.controlador.RutinaController;
 import com.example.kinapp.controlador.UsuarioController;
 import com.example.kinapp.modelo.Usuario;
 import com.google.firebase.database.ValueEventListener;
+import android.content.Intent;
 
 import java.util.Locale;
 
@@ -73,8 +74,12 @@ public class DetallePacienteActivity extends ActividadAutenticada {
         ((TextView) findViewById(R.id.txt_nombre_paciente_detalle)).setText(pacienteNombre);
         findViewById(R.id.btn_volver_detalle).setOnClickListener(v -> finish());
         btnAsignar.setOnClickListener(v -> asignarRutina());
-        findViewById(R.id.btn_chat_paciente).setOnClickListener(v ->
-                Toast.makeText(this, "El chat estará disponible en la siguiente entrega", Toast.LENGTH_SHORT).show());
+        findViewById(R.id.btn_chat_paciente).setOnClickListener(v -> {
+            Intent intent = new Intent(this, ChatActivity.class);
+            intent.putExtra(ChatActivity.EXTRA_PACIENTE_ID, pacienteId);
+            intent.putExtra(ChatActivity.EXTRA_TITULO, pacienteNombre);
+            startActivity(intent);
+        });
     }
 
     /**
