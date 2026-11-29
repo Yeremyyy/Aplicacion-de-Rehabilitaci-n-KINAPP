@@ -86,6 +86,9 @@
         <activity
             android:name=".vista.EspecialistaActivity"
             android:exported="false" />
+        <activity
+            android:name=".vista.DetallePacienteActivity"
+            android:exported="false" />
     </application>
 
 </manifest>
