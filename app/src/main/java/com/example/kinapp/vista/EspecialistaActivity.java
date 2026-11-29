@@ -110,6 +110,11 @@ public class EspecialistaActivity extends ActividadAutenticada implements Pacien
      * Cierra la sesión de Firebase y vuelve al inicio de sesión descartando las demás pantallas.
      */
     private void cerrarSesion() {
+        Usuario usuario = UsuarioController.getUsuarioActual();
+        if (usuario != null && oyentePacientes != null) {
+            EspecialistaController.dejarDeEscucharPacientes(usuario.getUid(), oyentePacientes);
+            oyentePacientes = null;
+        }
         UsuarioController.cerrarSesion();
         Intent intent = new Intent(this, LoginActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
