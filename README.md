@@ -1,10 +1,11 @@
 # 🩺 KinApp: rehabilitación kinésica guiada por visión artificial
 
-> Aplicación Android nativa (Java) que acompaña al paciente en rutinas de rehabilitación en casa: detecta su postura con la cámara, cuenta las repeticiones y corrige la técnica por voz.
+> Aplicación Android nativa (Java) que acompaña al paciente en rutinas de rehabilitación en casa: detecta su postura con la cámara, cuenta las repeticiones, corrige la técnica por voz y conecta al paciente con su especialista mediante Firebase.
 
 ![Plataforma](https://img.shields.io/badge/Plataforma-Android-3DDC84?logo=android&logoColor=white)
 ![Lenguaje](https://img.shields.io/badge/Lenguaje-Java-ED8B00?logo=openjdk&logoColor=white)
-![Base de datos](https://img.shields.io/badge/BD-SQLite-003B57?logo=sqlite&logoColor=white)
+![Base local](https://img.shields.io/badge/BD%20local-SQLite-003B57?logo=sqlite&logoColor=white)
+![Nube](https://img.shields.io/badge/Nube-Firebase-FFCA28?logo=firebase&logoColor=black)
 ![Arquitectura](https://img.shields.io/badge/Arquitectura-MVC-blue)
 ![Visión](https://img.shields.io/badge/Visi%C3%B3n-ML%20Kit%20Pose-orange)
 ![API mínima](https://img.shields.io/badge/API%20m%C3%ADnima-29-brightgreen)
@@ -18,7 +19,7 @@
 3. [Visión por computador y sensores](#3-visión-por-computador-y-sensores)
 4. [Concurrencia](#4-concurrencia)
 5. [Seguridad](#5-seguridad)
-6. [Base de datos](#6-base-de-datos)
+6. [Datos: SQLite y Firebase](#6-datos-sqlite-y-firebase)
 7. [Manual de usuario](#7-manual-de-usuario)
 8. [Documentación visual](#8-documentación-visual)
 9. [Especificaciones técnicas](#9-especificaciones-técnicas)
@@ -29,21 +30,26 @@
 
 ## 1. Resumen y alcance
 
-**KinApp** es un "kinesiólogo digital" pensado para mejorar la adherencia a terapias de rehabilitación física realizadas en el hogar. El paciente ejecuta la rutina frente a la cámara del teléfono y la aplicación analiza su movimiento en tiempo real, sin enviar imágenes a ningún servidor.
+**KinApp** es un "kinesiólogo digital" pensado para mejorar la adherencia a terapias de rehabilitación física realizadas en el hogar. El paciente ejecuta la rutina frente a la cámara del teléfono y la aplicación analiza su movimiento en tiempo real, sin enviar imágenes a ningún servidor. El alcance del proyecto se concentró, de común acuerdo con el docente, en el ejercicio de **sentadilla** y en la experiencia del paciente.
 
-### Funcionalidades implementadas en este avance
+### Funcionalidades implementadas
 
-- **Registro e inicio de sesión** con persistencia local en SQLite y contraseñas almacenadas con hash y sal.
-- **Geolocalización por hardware** (GPS / red + `Geocoder`) para obtener la ciudad del usuario al registrarse.
+- **Autenticación con Firebase Authentication**: registro e inicio de sesión con correo y contraseña, sesión persistente y cambio de contraseña con reautenticación.
+- **Perfil y rol en Firebase Realtime Database**: cada usuario es paciente o especialista y su perfil se guarda en la nube.
+- **Geolocalización por hardware** (GPS / red + `Geocoder`) para obtener la ciudad al registrarse.
 - **Calibración con acelerómetro**: verifica que el teléfono esté en posición vertical antes de comenzar.
-- **Rutina guiada de sentadillas**: CameraX + Google ML Kit Pose Detection, conteo automático de 12 repeticiones, esqueleto 2D superpuesto y feedback por voz (TextToSpeech).
-- **Resumen de la rutina con métricas reales**: tiempo, repeticiones y correcciones de profundidad emitidas durante la sesión.
-- **Historial y progreso**: sesiones totales, días con actividad (racha) y adherencia mensual.
-- **Perfil**: edición de teléfono, cambio de contraseña, notificación local de recordatorio (prueba) y cierre de sesión.
+- **Rutina guiada de sentadillas**: CameraX + Google ML Kit Pose Detection, conteo automático, esqueleto 2D superpuesto y feedback por voz (TextToSpeech). La meta de repeticiones es configurable (12 por defecto).
+- **Rutina asignada en tiempo real**: el Panel escucha con un `ValueEventListener` la rutina pendiente del paciente y la cámara usa sus repeticiones.
+- **Resumen con métricas reales**: tiempo, repeticiones y correcciones de profundidad de la sesión.
+- **Historial local con CRUD completo en SQLite** ("Mis sesiones"): guardar, listar, valorar con estrellas y eliminar sesiones.
+- **Sincronización con la nube**: cada sesión se guarda también en Realtime Database con clave `push().getKey()`.
+- **Progreso**: sesiones totales, días con actividad (racha) y adherencia mensual.
+- **Vínculo con el especialista**: el paciente elige a su especialista desde el Perfil.
+- **Perfil**: edición de teléfono, notificación local de recordatorio (prueba) y cierre de sesión.
 
 ### Alcance y próximas etapas
 
-Quedan fuera de este avance y se abordarán en etapas posteriores: diferenciación funcional por rol (el selector Paciente / Especialista ya existe en el registro), catálogo de ejercicios, mensajería con el especialista, supervisión del especialista, recordatorios programados, ejercicios adicionales a las sentadillas y sincronización remota de datos.
+La capa de datos del especialista (directorio, vínculo con pacientes, lista reactiva de pacientes y asignación de rutinas) está implementada y protegida por reglas de seguridad. La **interfaz del especialista** (lista de pacientes y asignación desde la app) y el **chat** paciente-especialista corresponden a la etapa final. También quedan fuera: recordatorios programados, ejercicios adicionales a las sentadillas y foto de perfil con `FileProvider`.
 
 ---
 
@@ -53,17 +59,18 @@ Quedan fuera de este avance y se abordarán en etapas posteriores: diferenciaci�
 [ Vista (Activities / XML / PoseOverlayView) ]
                │  eventos del usuario / callbacks
                ▼
-[ Controlador (UsuarioController, ProgresoController, SentadillaAnalizador, AppExecutors) ]
-               │  consultas parametrizadas
-               ▼
-[ Modelo (Usuario, Rutina, Contracts) + DatabaseHelper ]  →  SQLite
+[ Controlador (UsuarioController, RutinaController, EspecialistaController,
+               SesionController, ProgresoController, SentadillaAnalizador, AppExecutors) ]
+               │                                   │
+               ▼ consultas parametrizadas          ▼ listeners y escrituras
+        [ SQLite (DatabaseHelper) ]        [ Firebase Auth + Realtime Database ]
 ```
 
 | Capa | Paquete | Responsabilidad |
 |---|---|---|
-| Modelo | `modelo/` | Entidades de dominio (`Usuario`, `Rutina`) y clases contrato (`UsuarioContract`, `RutinaContract`) con nombres de tablas y columnas. |
-| Vista | `vista/` | Activities, layouts XML y `PoseOverlayView`. Capturan eventos y muestran estados; no contienen lógica de negocio. |
-| Controlador | `controlador/` | Lógica de negocio y acceso a datos: `UsuarioController`, `ProgresoController`, `DatabaseHelper`, `SentadillaAnalizador`, `SeguridadUtil`, `AppExecutors` y `RutinaAdapter`. |
+| Modelo | `modelo/` | Entidades (`Usuario`, `RutinaAsignada`, `Sesion`, `UsuarioResumen`, `Rutina`) y clases contrato (`UsuarioContract`, `RutinaContract`). |
+| Vista | `vista/` | Activities, layouts XML, `PoseOverlayView` y adaptadores. `ActividadAutenticada` es la clase base de las pantallas que exigen sesión y restaura al usuario si Android recrea el proceso. |
+| Controlador | `controlador/` | Lógica de negocio y acceso a datos: `UsuarioController` (Firebase Auth y perfil), `RutinaController` (rutina asignada y sesiones en la nube), `EspecialistaController` (vínculo y pacientes), `SesionController` (CRUD en SQLite), `ProgresoController` (estadísticas), `DatabaseHelper`, `SentadillaAnalizador` y `AppExecutors`. |
 
 ---
 
@@ -73,13 +80,11 @@ Quedan fuera de este avance y se abordarán en etapas posteriores: diferenciaci�
 
 1. **Calibración**: el acelerómetro mide la gravedad en el eje Y; cuando el teléfono está vertical (≈ 9,8 m/s²) se habilita el inicio. Los listeners se registran en `onResume` y se liberan en `onPause`.
 2. **Cámara**: CameraX (`Preview` + `ImageAnalysis`) con la cámara frontal. Los frames se analizan en un hilo dedicado y se descartan después del análisis; nunca se guardan.
-3. **Detección**: `SentadillaAnalizador` usa ML Kit Pose Detection (modelo preciso, `STREAM_MODE`) y ubica cadera, rodilla y tobillo.
+3. **Detección**: `SentadillaAnalizador` usa ML Kit Pose Detection (modelo preciso, `STREAM_MODE`) y ubica cadera, rodilla y tobillo de ambas piernas, trabajando con la de mayor confianza.
 4. **Ángulo de rodilla**: se calcula con `atan2` en el plano 2D. Solo se consideran detecciones con confianza ≥ 0,6.
-5. **Repetición válida**: se registra al pasar de ángulo < 110° (abajo) a > 150° (de pie). La meta son 12 repeticiones.
-6. **Feedback**: si el usuario permanece en la zona intermedia más de 1,5 s, se emite "Baja un poco más la cadera" por voz (máximo un aviso cada 4 s). Cada aviso cuenta como una corrección en el resumen.
-7. **Resumen**: al completar la meta se muestran el tiempo, las repeticiones y la precisión, calculada como `100 % − 10 % por corrección` (mínimo 0 %).
-
-> > El analizador evalúa ambas piernas y trabaja con la de mayor confianza de detección, por lo que el usuario puede ubicarse con cualquiera de sus costados hacia la cámara.
+5. **Repetición válida**: se registra al pasar de ángulo < 110° (abajo) a > 150° (de pie). La meta de repeticiones llega desde la rutina asignada (12 por defecto).
+6. **Feedback**: si el usuario permanece en la zona intermedia más de 1,5 s, se emite "Baja un poco más la cadera" por voz (máximo un aviso cada 4 s). Cada aviso cuenta como una corrección.
+7. **Resumen**: al completar la meta se muestran tiempo, repeticiones y precisión, calculada como `100 % − 10 % por corrección` (mínimo 0 %).
 
 ### Sensores y hardware utilizados
 
@@ -97,8 +102,10 @@ Quedan fuera de este avance y se abordarán en etapas posteriores: diferenciaci�
 
 | Ejecutor | Descripción |
 |---|---|
-| `diskIO()` | Pool de hilos para consultas y escrituras SQLite y para el cálculo del hash de contraseñas. |
-| `mainThread()` | Entrega los resultados al hilo de interfaz (`Looper.getMainLooper()`) mediante callbacks (`OnResultCallback`, `OnIntCallback`). |
+| `diskIO()` | Un único hilo en segundo plano para todas las consultas y escrituras SQLite. Serializar el acceso evita condiciones de carrera al crear o migrar la base de datos. |
+| `mainThread()` | Entrega los resultados al hilo de interfaz (`Looper.getMainLooper()`) mediante callbacks. |
+
+Las operaciones de Firebase (`Task`, `ValueEventListener`) son asíncronas y entregan sus resultados en el hilo principal. Los escuchadores en tiempo real se registran en `onStart` y se liberan en `onStop` para evitar fugas.
 
 ---
 
@@ -107,48 +114,114 @@ Quedan fuera de este avance y se abordarán en etapas posteriores: diferenciaci�
 | Medida | Implementación |
 |---|---|
 | **Consultas parametrizadas** | Todas las operaciones SQLite usan `selectionArgs`, `?` y `ContentValues`; los nombres de tablas y columnas provienen de las clases contrato. |
-| **Contraseñas con hash** | `SeguridadUtil` aplica PBKDF2WithHmacSHA256 (120.000 iteraciones) con una sal aleatoria de 16 bytes por usuario. En la base solo se guarda `sal:hash` en Base64. |
-| **`FLAG_SECURE`** | Activo en `LoginActivity`, `RegistroActivity`, `PerfilActivity`, `CamaraGuiadaActivity` y `ResumenRutinaActivity`: bloquea capturas y grabaciones de pantalla. |
+| **Autenticación gestionada** | Firebase Authentication almacena y verifica las credenciales en el servidor; la app nunca guarda contraseñas. El cambio de contraseña exige reautenticación con la actual. |
+| **Reglas de Realtime Database** | Versionadas en `database.rules.json`. Acceso denegado por defecto; cada paciente accede solo a sus datos; el especialista solo a los de sus pacientes vinculados; el rol no puede modificarse después del registro; los mensajes son inmutables; todos los campos tienen validación de tipo y longitud. |
+| **`FLAG_SECURE`** | Activo en `LoginActivity`, `RegistroActivity`, `PerfilActivity`, `CamaraGuiadaActivity`, `ResumenRutinaActivity` y `SesionesActivity`: bloquea capturas y grabaciones de pantalla. |
 | **Componentes privados** | Todas las Activities tienen `android:exported="false"`, excepto `LoginActivity` (launcher). |
-| **Respaldo desactivado** | `android:allowBackup="false"`: la base de datos no se incluye en copias de seguridad. |
+| **Respaldo desactivado** | `android:allowBackup="false"`: la base de datos local no se incluye en copias de seguridad. |
 | **Permisos mínimos** | Solo cámara, ubicación (fina y aproximada) y notificaciones, todos usados por la app. |
-| **Privacidad de imágenes** | Los frames de la cámara se procesan en memoria y se descartan. Como la app no guarda ni comparte fotos ni archivos, no requiere `FileProvider`. |
-| **Sesión** | Solo se guarda el correo en `SharedPreferences` privadas (`MODE_PRIVATE`), nunca la contraseña. Se elimina al cerrar sesión. |
+| **Privacidad de imágenes** | Los frames de la cámara se procesan en memoria y se descartan. La app no guarda ni comparte fotos ni archivos. |
+| **Sesión** | La conserva Firebase Authentication; al cerrar sesión se invalida y se elimina el usuario en memoria. |
 
 ### Limitaciones conocidas y mejoras previstas
 
-- La base de datos local no está cifrada y la sesión se restaura solo con el correo (sin token).
-- Validaciones de formulario más estrictas (formato de correo, fortaleza de contraseña).
-- Verificar la contraseña actual antes de permitir su cambio.
+- El rol (paciente o especialista) se declara al registrarse; en producción se verificaría con credenciales profesionales y *custom claims*.
+- La base de datos SQLite local no está cifrada.
+- Validaciones de formulario más estrictas y foto de perfil con `FileProvider`.
 
 ---
 
-## 6. Base de datos
+## 6. Datos: SQLite y Firebase
 
-SQLite local (`KinApp.db`) administrada por `DatabaseHelper` y las clases contrato.
+KinApp usa **dos almacenes con funciones distintas**:
 
-**`usuarios`**
-
-| Columna | Tipo | Notas |
+| Almacén | Rol | Por qué |
 |---|---|---|
-| `_id` | INTEGER | Clave primaria |
-| `correo` | TEXT | UNIQUE |
-| `contrasena` | TEXT | Hash PBKDF2 con sal (`sal:hash`) |
-| `nombre` | TEXT | |
-| `fechaNac` | TEXT | Fecha de nacimiento |
-| `telefono` | TEXT | Opcional |
-| `ubicacion` | TEXT | Ciudad obtenida con GPS / `Geocoder` |
+| **SQLite** (local) | Historial de sesiones del paciente con CRUD completo | Funciona sin conexión, es inmediato y mantiene los datos de salud en el dispositivo. |
+| **Firebase Authentication + Realtime Database** (nube) | Cuenta, perfil y rol, vínculo con el especialista, rutinas asignadas, sesiones sincronizadas | Permite que el especialista vea y asigne rutinas en tiempo real y que la sesión persista entre dispositivos. |
 
-**`historial_rutinas`**
+### SQLite: tabla `historial_rutinas` (`DatabaseHelper`, versión 4)
 
-| Columna | Tipo | Notas |
+```mermaid
+erDiagram
+    HISTORIAL_RUTINAS {
+        INTEGER _id PK "AUTOINCREMENT"
+        TEXT correo "propietario de la sesión"
+        TEXT fecha "yyyy-MM-dd"
+        TEXT tipo "Sentadillas"
+        INTEGER repeticiones
+        INTEGER duracion_seg
+        INTEGER valoracion "0 a 5"
+    }
+```
+
+| Operación | Método (`SesionController`) | Pantalla |
 |---|---|---|
-| `_id` | INTEGER | Clave primaria, AUTOINCREMENT |
-| `correo` | TEXT | Relación lógica con `usuarios.correo` |
-| `fecha` | TEXT | Formato `YYYY-MM-DD` |
-| `tipo` | TEXT | Ej.: `Sentadillas` |
+| Crear | `guardarSesion` | Resumen: *Finalizar y guardar* |
+| Leer | `listarSesiones` | Mis sesiones |
+| Actualizar | `actualizarValoracion` | Mis sesiones: estrellas |
+| Eliminar | `eliminarSesion` | Mis sesiones: papelera |
 
-Un usuario registra muchas rutinas (relación 1 a N). El diagrama entidad-relación está en [Documentación visual](#8-documentación-visual).
+> La tabla `usuarios` de SQLite quedó sin uso al migrar la autenticación a Firebase; la identidad y el perfil viven ahora en la nube.
+
+### Realtime Database: modelo de datos
+
+```mermaid
+erDiagram
+    USUARIOS ||--o| ESPECIALISTAS : "si es especialista"
+    USUARIOS ||--o{ RUTINAS_ASIGNADAS : "recibe"
+    USUARIOS ||--o{ SESIONES : "realiza"
+    USUARIOS ||--o{ MENSAJES : "chat"
+    ESPECIALISTAS ||--o{ PACIENTES_DE_ESPECIALISTA : "supervisa"
+    USUARIOS {
+        string uid PK
+        string nombre
+        string correo
+        string rol
+        string fechaNac
+        string telefono
+        string ubicacion
+        string especialistaId FK
+    }
+    ESPECIALISTAS {
+        string uid PK
+        string nombre
+    }
+    PACIENTES_DE_ESPECIALISTA {
+        string especialistaId FK
+        string pacienteId FK
+        string nombre
+    }
+    RUTINAS_ASIGNADAS {
+        string rutinaId PK
+        string pacienteId FK
+        string ejercicio
+        int repeticiones
+        string estado
+    }
+    SESIONES {
+        string sesionId PK
+        string pacienteId FK
+        int repeticiones
+        int duracionSeg
+        int correcciones
+    }
+    MENSAJES {
+        string mensajeId PK
+        string pacienteId FK
+        string autorId
+        string texto
+    }
+```
+
+```text
+usuarios/{uid}                                   perfil y rol
+especialistas/{uid}/nombre                       directorio de especialistas
+pacientesDeEspecialista/{espUid}/{pacUid}/nombre pacientes vinculados
+rutinasAsignadas/{pacUid}/{rutinaId}             rutinas (clave push().getKey())
+sesiones/{pacUid}/{sesionId}                     sesiones sincronizadas (clave push().getKey())
+chats/{pacUid}/mensajes/{mensajeId}              mensajes del chat
+```
 
 ---
 
@@ -156,8 +229,8 @@ Un usuario registra muchas rutinas (relación 1 a N). El diagrama entidad-relaci
 
 ### Autenticación
 
-- **Inicio de sesión** (`LoginActivity`): si existe una sesión guardada, entra directo al panel; si no, se ingresan correo y contraseña.
-- **Registro** (`RegistroActivity`): nombre, fecha de nacimiento (calendario nativo), correo, contraseña y ubicación opcional con el botón de GPS.
+- **Inicio de sesión** (`LoginActivity`): si Firebase conserva una sesión, entra directo al panel; si no, se ingresan correo y contraseña.
+- **Registro** (`RegistroActivity`): nombre, fecha de nacimiento (calendario nativo), correo, contraseña (mínimo 6 caracteres), rol (paciente o especialista) y ubicación opcional con el botón de GPS.
 
 | Inicio de sesión | Registro |
 |---|---|
@@ -165,22 +238,23 @@ Un usuario registra muchas rutinas (relación 1 a N). El diagrama entidad-relaci
 
 ### Rutina de sentadillas
 
-1. En el **Panel** (`PanelActivity`), pulsar el inicio de la rutina.
+1. En el **Panel** (`PanelActivity`), pulsar el inicio de la rutina. Si el especialista asignó una, se muestra su meta de repeticiones en tiempo real.
 2. **Calibración**: sostener el teléfono vertical hasta que se confirme.
-3. **Cámara guiada**: tras la cuenta regresiva, hacer 12 sentadillas de lado a la cámara. La app cuenta y corrige por voz.
-4. **Resumen** (`ResumenRutinaActivity`): revisar tiempo, repeticiones y precisión, y pulsar **Finalizar y guardar**.
+3. **Cámara guiada**: tras la cuenta regresiva, hacer las sentadillas de lado a la cámara. La app cuenta y corrige por voz.
+4. **Resumen** (`ResumenRutinaActivity`): revisar tiempo, repeticiones y precisión, y pulsar **Finalizar y guardar**. La sesión se guarda en SQLite y se sincroniza con Firebase.
 
-| Panel | Calibración | Cámara guiada | Resumen                                  |
-|---|---|---|------------------------------------------|
+| Panel | Calibración | Cámara guiada | Resumen |
+|---|---|---|---|
 | ![Panel](app/src/main/assets/capturas/panel.png) | ![Calibración](app/src/main/assets/capturas/calibracion.png) | ![Cámara](app/src/main/assets/capturas/camara.png) | ![Resumen](app/src/main/assets/capturas/resumen.jpeg) |
 
-### Progreso y perfil
+### Historial, progreso y perfil
 
+- **Mis sesiones** (`SesionesActivity`): lista del historial local, valoración con estrellas y eliminación de sesiones.
 - **Progreso** (`ProgresoActivity`): sesiones totales, racha (días distintos con al menos una rutina) y adherencia mensual (días con rutina respecto a los días del mes, con tope del 100 %).
-- **Perfil** (`PerfilActivity`): actualizar teléfono, cambiar contraseña, activar o silenciar notificaciones y cerrar sesión.
+- **Perfil** (`PerfilActivity`): actualizar teléfono, cambiar contraseña, elegir especialista, activar o silenciar notificaciones y cerrar sesión.
 
-| Progreso                                   | Perfil |
-|--------------------------------------------|---|
+| Progreso | Perfil |
+|---|---|
 | ![Progreso](app/src/main/assets/capturas/progreso.jpeg) | ![Perfil](app/src/main/assets/capturas/perfil.png) |
 
 ---
@@ -194,7 +268,9 @@ Un usuario registra muchas rutinas (relación 1 a N). El diagrama entidad-relaci
 | Flujo de registro y geolocalización | `app/src/main/assets/Diagrama de Flujo_Actividad/Diagrama de Flujo Geolocalizacion registro.jpg` |
 | Flujo de navegación y progreso | `app/src/main/assets/Diagrama de Flujo_Actividad/Diagrama de Flujo navegacion y progreso.jpg` |
 | Flujo de rutinas | `app/src/main/assets/Diagrama de Flujo_Actividad/Diagrama de Flujo Rutinas.jpg` |
-| Modelo entidad-relación | `app/src/main/assets/MER/MER V0.jpg` |
+| Modelo entidad-relación inicial | `app/src/main/assets/MER/MER V0.jpg` |
+
+> Los diagramas de registro y el MER inicial corresponden al diseño original con SQLite; el modelo de datos vigente (SQLite más Firebase) está en la [sección 6](#6-datos-sqlite-y-firebase).
 
 ### Arquitectura MVC
 ![Arquitectura MVC](app/src/main/assets/Diagrama%20de%20Arquitectura/Diagrama%20de%20Arquitectura%20MVC.jpg)
@@ -211,9 +287,6 @@ Un usuario registra muchas rutinas (relación 1 a N). El diagrama entidad-relaci
 ### Flujo de rutinas
 ![Flujo de rutinas](app/src/main/assets/Diagrama%20de%20Flujo_Actividad/Diagrama%20de%20Flujo%20Rutinas.jpg)
 
-### Modelo entidad-relación
-![Modelo entidad-relación](app/src/main/assets/MER/MER%20V0.jpg)
-
 La documentación JavaDoc (`@param`, `@return`, `@throws`) está integrada en el código fuente de las clases de modelo, controlador y vista.
 
 ---
@@ -225,10 +298,11 @@ La documentación JavaDoc (`@param`, `@return`, `@throws`) está integrada en el
 | Lenguaje | Java 11 |
 | IDE / build | Android Studio, Gradle (Kotlin DSL) |
 | SDK | `minSdk` 29 · `targetSdk` y `compileSdk` 37 |
-| Persistencia | SQLite nativo con clases contrato |
+| Persistencia local | SQLite nativo con clases contrato |
+| Nube | Firebase BoM 35.1.0: Authentication y Realtime Database (plan gratuito) |
 | Cámara | CameraX 1.3.0 (`core`, `camera2`, `lifecycle`, `view`) |
 | Visión artificial | Google ML Kit Pose Detection 17.0.0 (modelo `accurate`) |
-| Interfaz | Material Components, ConstraintLayout, `BottomNavigationView` |
+| Interfaz | Material Components, ConstraintLayout, RecyclerView, `BottomNavigationView` |
 | Control de versiones | Git y GitHub |
 
 ---
@@ -239,12 +313,13 @@ La documentación JavaDoc (`@param`, `@return`, `@throws`) está integrada en el
    ```bash
    git clone https://github.com/Yeremyyy/Aplicacion-de-Rehabilitaci-n-KINAPP.git
    ```
-2. Abrir **Android Studio** y elegir **Open** sobre la carpeta del proyecto.
+2. Abrir **Android Studio** y elegir **Open** sobre la carpeta del proyecto. El repositorio incluye `app/google-services.json` del proyecto Firebase de demostración.
 3. Ejecutar **Sync Project with Gradle Files**.
-4. Ejecutar la app en un emulador con **API 29 o superior** (con cámara virtual habilitada) o en un dispositivo físico con depuración USB. Para probar la rutina completa se recomienda un dispositivo físico.
+4. Ejecutar la app en un emulador con **API 29 o superior** (con cámara virtual habilitada) o en un dispositivo físico con depuración USB y conexión a internet. Para probar la rutina completa se recomienda un dispositivo físico.
+5. Las reglas de seguridad de Realtime Database están en `database.rules.json`; se publican desde la pestaña *Reglas* de la consola de Firebase.
 
 ---
 
 ## 11. Control de versiones
 
-El proyecto se desarrolló de forma incremental en GitHub, con más de 70 commits siguiendo convenciones semánticas (`feat`, `fix`, `docs`, `refactor`), que reflejan las etapas de configuración, interfaz, base de datos, seguridad, sensores y documentación.
+El proyecto se desarrolló de forma incremental en GitHub, con más de 70 commits siguiendo convenciones semánticas (`feat`, `fix`, `docs`, `refactor`), que reflejan las etapas de configuración, interfaz, base de datos, seguridad, sensores, Firebase y documentación.
