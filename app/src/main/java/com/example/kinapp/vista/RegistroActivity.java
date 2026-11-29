@@ -178,7 +178,8 @@ public class RegistroActivity extends AppCompatActivity {
                 UsuarioController.registrarUsuario(correo, pass, nombre, fecha, ubicacionFinal, rol, (exito, mensaje) -> {
                     if (exito) {
                         Toast.makeText(RegistroActivity.this, "Cuenta creada con éxito", Toast.LENGTH_SHORT).show();
-                        Intent intent = new Intent(RegistroActivity.this, PanelActivity.class);
+                        Class<?> destino = Usuario.ROL_ESPECIALISTA.equals(rol) ? EspecialistaActivity.class : PanelActivity.class;
+                        Intent intent = new Intent(RegistroActivity.this, destino);
                         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                         startActivity(intent);
                         finish();
