@@ -94,14 +94,16 @@ public class EspecialistaActivity extends ActividadAutenticada implements Pacien
     }
 
     /**
-     * Atiende la selección de un paciente de la lista.
+     * Abre el detalle del paciente seleccionado.
      *
      * @param paciente Paciente seleccionado.
      */
     @Override
     public void onPacienteSeleccionado(UsuarioResumen paciente) {
-        Toast.makeText(this, "Detalle de " + paciente.getNombre() + " disponible en la siguiente entrega",
-                Toast.LENGTH_SHORT).show();
+        Intent intent = new Intent(this, DetallePacienteActivity.class);
+        intent.putExtra(DetallePacienteActivity.EXTRA_PACIENTE_ID, paciente.getUid());
+        intent.putExtra(DetallePacienteActivity.EXTRA_PACIENTE_NOMBRE, paciente.getNombre());
+        startActivity(intent);
     }
 
     /**
