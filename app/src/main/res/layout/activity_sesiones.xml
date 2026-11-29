@@ -26,8 +26,19 @@
         android:textSize="24sp"
         android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="@id/btn_volver_sesiones"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/btn_compartir_sesiones"
         app:layout_constraintStart_toEndOf="@id/btn_volver_sesiones"
+        app:layout_constraintTop_toTopOf="@id/btn_volver_sesiones" />
+
+    <Button
+        android:id="@+id/btn_compartir_sesiones"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:text="Compartir"
+        app:layout_constraintBottom_toBottomOf="@id/btn_volver_sesiones"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@id/btn_volver_sesiones" />
 
     <androidx.recyclerview.widget.RecyclerView
