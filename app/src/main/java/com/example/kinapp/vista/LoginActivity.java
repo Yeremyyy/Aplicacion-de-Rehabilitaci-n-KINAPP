@@ -11,6 +11,7 @@ import android.view.WindowManager;
 
 import com.example.kinapp.R;
 import com.example.kinapp.controlador.UsuarioController;
+import com.example.kinapp.modelo.Usuario;
 
 /**
  * Actividad encargada de gestionar el acceso de los usuarios a la aplicación.
@@ -37,7 +38,7 @@ public class LoginActivity extends AppCompatActivity {
 
         UsuarioController.restaurarSesion(exito -> {
             if (exito) {
-                irAlPanel();
+                irAlInicio();
             } else {
                 setContentView(R.layout.activity_login);
                 inicializarVistas();
@@ -77,7 +78,7 @@ public class LoginActivity extends AppCompatActivity {
                 UsuarioController.validarLogin(correo, pass, (exito, mensaje) -> {
                     if (exito) {
                         Toast.makeText(LoginActivity.this, "¡Bienvenido!", Toast.LENGTH_SHORT).show();
-                        irAlPanel();
+                        irAlInicio();
                     } else {
                         btnIniciarSesion.setEnabled(true);
                         Toast.makeText(LoginActivity.this, mensaje, Toast.LENGTH_LONG).show();
@@ -88,10 +89,14 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     /**
-     * Abre el panel principal y cierra la pantalla de acceso.
+     * Abre la pantalla de inicio según el rol del usuario (lista de pacientes para el especialista,
+     * panel para el paciente) y cierra la pantalla de acceso.
      */
-    private void irAlPanel() {
-        startActivity(new Intent(LoginActivity.this, PanelActivity.class));
+    private void irAlInicio() {
+        Usuario usuario = UsuarioController.getUsuarioActual();
+        Class<?> destino = usuario != null && usuario.esEspecialista()
+                ? EspecialistaActivity.class : PanelActivity.class;
+        startActivity(new Intent(LoginActivity.this, destino));
         finish();
     }
 }
