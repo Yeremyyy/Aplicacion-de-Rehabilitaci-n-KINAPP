@@ -29,6 +29,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.example.kinapp.controlador.RutinaController;
 import com.example.kinapp.modelo.RutinaAsignada;
 import com.google.firebase.database.ValueEventListener;
+import com.example.kinapp.controlador.EspecialistaController;
 
 /**
  * Actividad principal del panel de control de la aplicación.
@@ -85,7 +86,7 @@ public class PanelActivity extends ActividadAutenticada {
 
         btnNotificaciones.setOnClickListener(v -> verificarYDispararNotificacion());
         btnCatalogo.setOnClickListener(v -> startActivity(new Intent(PanelActivity.this, SesionesActivity.class)));
-        btnMensajes.setOnClickListener(v -> mostrarToastEnDesarrollo());
+        btnMensajes.setOnClickListener(v -> abrirChat());
 
         btnCamara.setOnClickListener(v -> abrirCalibracion());
         btnComenzarTerapia.setOnClickListener(v -> abrirCalibracion());
@@ -180,10 +181,24 @@ public class PanelActivity extends ActividadAutenticada {
     }
 
     /**
-     * Muestra un mensaje temporal indicando que una característica se encuentra en desarrollo.
+     * Abre el chat con el especialista del paciente. Si todavía no eligió uno, lo invita a hacerlo
+     * desde el perfil.
      */
-    private void mostrarToastEnDesarrollo() {
-        Toast.makeText(this, "Funcionalidad en desarrollo", Toast.LENGTH_SHORT).show();
+    private void abrirChat() {
+        Usuario usuario = UsuarioController.getUsuarioActual();
+        if (usuario == null) {
+            return;
+        }
+        if (usuario.getEspecialistaId() == null) {
+            Toast.makeText(this, "Elige un especialista en tu perfil para chatear", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        EspecialistaController.obtenerNombreEspecialista(usuario.getEspecialistaId(), nombre -> {
+            Intent intent = new Intent(PanelActivity.this, ChatActivity.class);
+            intent.putExtra(ChatActivity.EXTRA_PACIENTE_ID, usuario.getUid());
+            intent.putExtra(ChatActivity.EXTRA_TITULO, nombre != null ? nombre : "Tu especialista");
+            startActivity(intent);
+        });
     }
 
     /**
