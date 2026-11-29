@@ -18,7 +18,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public static final String DATABASE_NAME = "KinApp.db";
 
     private static final String SQL_CREATE_ENTRIES =
-            "CREATE TABLE " + UsuarioEntry.TABLE_NAME + " (" +
+            "CREATE TABLE IF NOT EXISTS " + UsuarioEntry.TABLE_NAME + " (" +
                     UsuarioEntry._ID + " INTEGER PRIMARY KEY," +
                     UsuarioEntry.COLUMN_CORREO + " TEXT UNIQUE," +
                     UsuarioEntry.COLUMN_CONTRASENA + " TEXT," +
