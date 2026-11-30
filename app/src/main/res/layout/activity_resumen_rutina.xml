@@ -17,6 +17,7 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
+            android:contentDescription="Cerrar"
             android:id="@+id/btn_cerrar_resumen"
             android:layout_width="24dp"
             android:layout_height="24dp"
@@ -45,6 +46,7 @@
             android:padding="24dp">
 
             <ImageView
+                android:importantForAccessibility="no"
                 android:layout_width="96dp"
                 android:layout_height="96dp"
                 android:layout_marginBottom="16dp"
@@ -159,6 +161,7 @@
                         android:layout_marginBottom="12dp">
 
                         <ImageView
+                            android:importantForAccessibility="no"
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@android:drawable/ic_menu_sort_by_size" />

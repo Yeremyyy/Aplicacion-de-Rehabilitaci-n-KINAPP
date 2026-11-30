@@ -18,6 +18,7 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
+            android:contentDescription="Cerrar"
             android:id="@+id/btn_cerrar_camara"
             android:layout_width="24dp"
             android:layout_height="24dp"
@@ -34,6 +35,7 @@
             tools:text="Sentadillas (12 reps)" />
 
         <ImageView
+            android:contentDescription="Activar o silenciar la guía por voz"
             android:id="@+id/btn_sonido"
             android:layout_width="24dp"
             android:layout_height="24dp"
@@ -69,6 +71,7 @@
             android:padding="8dp">
 
             <ImageView
+                android:importantForAccessibility="no"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:src="@android:drawable/ic_popup_sync" />

@@ -1,7 +1,19 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!-- Tema base de la aplicación (oscuro): mismo azul, con tonos más claros para mantener el contraste. -->
     <style name="Base.Theme.Kinapp" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your dark theme here. -->
-        <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
+        <item name="colorPrimary">@color/kin_azul_oscuro</item>
+        <item name="colorOnPrimary">@color/kin_sobre_azul_oscuro</item>
+        <item name="colorPrimaryContainer">@color/kin_contenedor_oscuro</item>
+        <item name="colorOnPrimaryContainer">@color/kin_azul_contenedor</item>
+        <item name="colorSecondary">@color/kin_azul_oscuro</item>
+        <item name="colorOnSecondary">@color/kin_sobre_azul_oscuro</item>
+        <item name="colorSecondaryContainer">@color/kin_variante_oscura</item>
+        <item name="colorOnSecondaryContainer">@color/kin_azul_contenedor</item>
+        <item name="colorSurface">@color/kin_superficie_oscura</item>
+        <item name="colorOnSurface">@color/kin_celeste</item>
+        <item name="colorSurfaceVariant">@color/kin_variante_oscura</item>
+        <item name="colorOnSurfaceVariant">@color/kin_azul_contenedor</item>
+        <item name="colorOutline">@color/kin_borde</item>
+        <item name="android:colorBackground">@color/kin_superficie_oscura</item>
     </style>
 </resources>

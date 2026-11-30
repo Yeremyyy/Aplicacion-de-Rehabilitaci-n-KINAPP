@@ -8,6 +8,7 @@
     android:fitsSystemWindows="true">
 
     <ImageView
+        android:contentDescription="Volver"
         android:id="@+id/btn_volver_calibracion"
         android:layout_width="48dp"
         android:layout_height="48dp"
@@ -22,6 +23,7 @@
         app:layout_constraintTop_toTopOf="parent" />
 
     <ImageView
+        android:contentDescription="Teléfono en posición vertical"
         android:id="@+id/img_telefono"
         android:layout_width="120dp"
         android:layout_height="120dp"

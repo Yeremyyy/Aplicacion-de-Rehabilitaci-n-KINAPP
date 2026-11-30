@@ -27,6 +27,7 @@
                 android:orientation="horizontal">
 
                 <ImageView
+                    android:contentDescription="Volver"
                     android:id="@+id/btn_volver_progreso"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
@@ -152,16 +153,16 @@
                         android:layout_marginBottom="16dp"
                         android:columnCount="7">
 
-                        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
+                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
+                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
+                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
+                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
+                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
+                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
+                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
+                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
+                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
+                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
                     </GridLayout>
 
                     <LinearLayout

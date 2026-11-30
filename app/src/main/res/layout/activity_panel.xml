@@ -41,6 +41,7 @@
                 tools:text="Pepito" />
 
             <ImageView
+                android:contentDescription="Notificaciones"
                 android:id="@+id/btn_notificaciones"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
@@ -137,6 +138,7 @@
                     android:background="?attr/selectableItemBackground">
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@drawable/ic_catalogoejer" />
@@ -162,6 +164,7 @@
                     android:background="?attr/selectableItemBackground">
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@drawable/ic_miprogreso" />
@@ -187,6 +190,7 @@
                     android:background="?attr/selectableItemBackground">
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@drawable/ic_camaraguia" />
@@ -212,6 +216,7 @@
                     android:background="?attr/selectableItemBackground">
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@drawable/ic_mensajes" />

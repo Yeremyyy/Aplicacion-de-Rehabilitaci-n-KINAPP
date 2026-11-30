@@ -2,4 +2,22 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Paleta KinApp (inspirada en el UI kit médico: azul intenso + celestes suaves) -->
+    <color name="kin_azul">#2260FF</color>
+    <color name="kin_azul_contenedor">#DDE5FF</color>
+    <color name="kin_azul_sobre_contenedor">#001A5C</color>
+    <color name="kin_celeste">#ECF0FF</color>
+    <color name="kin_celeste_texto">#14264F</color>
+    <color name="kin_secundario">#3D5AB8</color>
+    <color name="kin_texto">#1A1C24</color>
+    <color name="kin_texto_suave">#44495A</color>
+    <color name="kin_borde">#7A8199</color>
+
+    <!-- Variantes para modo oscuro -->
+    <color name="kin_azul_oscuro">#AFC3FF</color>
+    <color name="kin_sobre_azul_oscuro">#002A78</color>
+    <color name="kin_contenedor_oscuro">#0040C1</color>
+    <color name="kin_superficie_oscura">#12141B</color>
+    <color name="kin_variante_oscura">#2B3040</color>
 </resources>

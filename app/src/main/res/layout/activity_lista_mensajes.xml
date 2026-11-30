@@ -17,6 +17,7 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
+            android:contentDescription="Volver"
             android:id="@+id/btn_volver_lista"
             android:layout_width="24dp"
             android:layout_height="24dp"
@@ -51,6 +52,7 @@
                 android:paddingVertical="12dp">
 
                 <ImageView
+                    android:importantForAccessibility="no"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:src="@drawable/ic_medico" />

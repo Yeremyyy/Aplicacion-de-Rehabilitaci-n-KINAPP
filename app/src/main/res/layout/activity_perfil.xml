@@ -26,11 +26,13 @@
                 android:layout_marginBottom="16dp">
 
                 <ImageView
+                    android:contentDescription="Foto de perfil"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:src="@android:drawable/sym_def_app_icon" />
 
                 <ImageView
+                    android:importantForAccessibility="no"
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="bottom|end"
@@ -160,6 +162,7 @@
                     android:background="?attr/selectableItemBackground">
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:src="@android:drawable/ic_menu_myplaces" />
@@ -186,6 +189,7 @@
                     </LinearLayout>
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_media_next" />
@@ -223,6 +227,7 @@
                         android:background="?attr/selectableItemBackground">
 
                         <ImageView
+                            android:importantForAccessibility="no"
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@android:drawable/ic_popup_reminder" />
@@ -253,6 +258,7 @@
                         android:background="?attr/selectableItemBackground">
 
                         <ImageView
+                            android:importantForAccessibility="no"
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@android:drawable/ic_menu_preferences" />
@@ -265,6 +271,7 @@
                             android:text="Privacidad y datos de salud" />
 
                         <ImageView
+                            android:importantForAccessibility="no"
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@android:drawable/ic_media_next" />
@@ -282,6 +289,7 @@
                         android:background="?attr/selectableItemBackground">
 
                         <ImageView
+                            android:importantForAccessibility="no"
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@android:drawable/ic_lock_lock" />
@@ -294,6 +302,7 @@
                             android:text="Cambiar contraseña" />
 
                         <ImageView
+                            android:importantForAccessibility="no"
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@android:drawable/ic_media_next" />

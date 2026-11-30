@@ -17,6 +17,7 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
+            android:contentDescription="Volver"
             android:id="@+id/btn_volver_registro"
             android:layout_width="48dp"
             android:layout_height="48dp"
@@ -165,6 +166,7 @@
                 android:layout_marginBottom="16dp">
 
                 <ImageView
+                    android:contentDescription="Obtener mi ubicación"
                     android:id="@+id/btn_obtener_ubicacion"
                     android:layout_width="48dp"
                     android:layout_height="48dp"

@@ -1,8 +1,20 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!-- Tema base de la aplicación (claro): azul intenso, celestes suaves y superficies blancas. -->
     <style name="Base.Theme.Kinapp" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <item name="colorPrimary">@color/kin_azul</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/kin_azul_contenedor</item>
+        <item name="colorOnPrimaryContainer">@color/kin_azul_sobre_contenedor</item>
+        <item name="colorSecondary">@color/kin_secundario</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSecondaryContainer">@color/kin_celeste</item>
+        <item name="colorOnSecondaryContainer">@color/kin_celeste_texto</item>
+        <item name="colorSurface">@color/white</item>
+        <item name="colorOnSurface">@color/kin_texto</item>
+        <item name="colorSurfaceVariant">@color/kin_celeste</item>
+        <item name="colorOnSurfaceVariant">@color/kin_texto_suave</item>
+        <item name="colorOutline">@color/kin_borde</item>
+        <item name="android:colorBackground">@color/white</item>
     </style>
 
     <style name="Theme.Kinapp" parent="Base.Theme.Kinapp" />

@@ -17,6 +17,7 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
+            android:contentDescription="Volver"
             android:id="@+id/btn_volver"
             android:layout_width="24dp"
             android:layout_height="24dp"
@@ -101,6 +102,7 @@
                     android:padding="16dp">
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:src="@android:drawable/ic_menu_directions" />
@@ -127,6 +129,7 @@
                     </LinearLayout>
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_media_next" />
@@ -148,6 +151,7 @@
                     android:padding="16dp">
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:src="@android:drawable/ic_menu_directions" />
@@ -174,6 +178,7 @@
                     </LinearLayout>
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_media_next" />
@@ -195,6 +200,7 @@
                     android:padding="16dp">
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:src="@android:drawable/ic_menu_directions" />
@@ -221,6 +227,7 @@
                     </LinearLayout>
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_media_next" />
@@ -242,6 +249,7 @@
                     android:padding="16dp">
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:src="@android:drawable/ic_menu_directions" />
@@ -268,6 +276,7 @@
                     </LinearLayout>
 
                     <ImageView
+                        android:importantForAccessibility="no"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_media_next" />

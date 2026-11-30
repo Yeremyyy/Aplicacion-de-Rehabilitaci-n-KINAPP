@@ -17,6 +17,7 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
+            android:contentDescription="Volver"
             android:id="@+id/btn_volver_detalle"
             android:layout_width="24dp"
             android:layout_height="24dp"
@@ -28,6 +29,7 @@
             android:layout_weight="1" />
 
         <ImageView
+            android:contentDescription="Marcar como favorito"
             android:id="@+id/btn_favorito"
             android:layout_width="24dp"
             android:layout_height="24dp"
@@ -46,6 +48,7 @@
             android:layout_height="match_parent" />
 
         <ImageView
+            android:contentDescription="Reproducir demostración del ejercicio"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_gravity="center"
