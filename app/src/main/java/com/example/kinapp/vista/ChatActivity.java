@@ -18,17 +18,21 @@ import com.google.firebase.database.ChildEventListener;
 /**
  * Pantalla de conversación entre un paciente y su especialista. Los mensajes se reciben en
  * tiempo real con un ChildEventListener sobre Firebase Realtime Database y se envían con claves
- * generadas por push().getKey(). La sala es única por paciente.
+ * generadas por push().getKey(). Hay una sala distinta por cada pareja paciente-especialista.
  */
 public class ChatActivity extends ActividadAutenticada {
 
     /** Clave del Intent con el identificador del paciente dueño de la sala. */
     public static final String EXTRA_PACIENTE_ID = "chat_paciente_id";
 
+    /** Clave del Intent con el identificador del especialista de la sala. */
+    public static final String EXTRA_ESPECIALISTA_ID = "chat_especialista_id";
+
     /** Clave del Intent con el título que se muestra en la cabecera. */
     public static final String EXTRA_TITULO = "chat_titulo";
 
     private String pacienteId;
+    private String especialistaId;
     private MensajeAdapter adaptador;
     private RecyclerView lista;
     private EditText etMensaje;
@@ -49,7 +53,8 @@ public class ChatActivity extends ActividadAutenticada {
         }
 
         pacienteId = getIntent().getStringExtra(EXTRA_PACIENTE_ID);
-        if (pacienteId == null) {
+        especialistaId = getIntent().getStringExtra(EXTRA_ESPECIALISTA_ID);
+        if (pacienteId == null || especialistaId == null) {
             finish();
             return;
         }
@@ -77,11 +82,11 @@ public class ChatActivity extends ActividadAutenticada {
     @Override
     protected void onStart() {
         super.onStart();
-        if (pacienteId == null || adaptador == null) {
+        if (pacienteId == null || especialistaId == null || adaptador == null) {
             return;
         }
         adaptador.limpiar();
-        oyente = ChatController.escucharMensajes(pacienteId, mensaje -> {
+        oyente = ChatController.escucharMensajes(pacienteId, especialistaId, mensaje -> {
             adaptador.agregar(mensaje);
             lista.scrollToPosition(adaptador.getItemCount() - 1);
         });
@@ -93,8 +98,8 @@ public class ChatActivity extends ActividadAutenticada {
     @Override
     protected void onStop() {
         super.onStop();
-        if (pacienteId != null && oyente != null) {
-            ChatController.dejarDeEscuchar(pacienteId, oyente);
+        if (pacienteId != null && especialistaId != null && oyente != null) {
+            ChatController.dejarDeEscuchar(pacienteId, especialistaId, oyente);
             oyente = null;
         }
     }
@@ -110,7 +115,7 @@ public class ChatActivity extends ActividadAutenticada {
             return;
         }
         etMensaje.setText("");
-        ChatController.enviarMensaje(pacienteId, usuario.getUid(), texto, exito -> {
+        ChatController.enviarMensaje(pacienteId, especialistaId, usuario.getUid(), texto, exito -> {
             if (!exito) {
                 Toast.makeText(ChatActivity.this, "No se pudo enviar el mensaje", Toast.LENGTH_SHORT).show();
             }

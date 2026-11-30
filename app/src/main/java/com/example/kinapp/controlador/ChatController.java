@@ -15,8 +15,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Controlador del chat entre paciente y especialista. Cada paciente tiene una sala en
- * "chats/{pacienteUid}/mensajes" y los mensajes se reciben en tiempo real con un ChildEventListener.
+ * Controlador del chat entre paciente y especialista. Cada pareja paciente-especialista tiene su
+ * propia sala en "chats/{pacienteUid}/{especialistaUid}/mensajes", de modo que al cambiar de
+ * especialista la conversación no se mezcla. Los mensajes se reciben en tiempo real con un
+ * ChildEventListener.
  */
 public class ChatController {
 
@@ -41,11 +43,13 @@ public class ChatController {
      * Registra un ChildEventListener que entrega los mensajes existentes y los nuevos de una sala.
      * Debe liberarse con {@link #dejarDeEscuchar}.
      *
-     * @param pacienteUid Identificador del paciente dueño de la sala.
-     * @param oyente      Callback que recibe cada mensaje.
+     * @param pacienteUid     Identificador del paciente de la sala.
+     * @param especialistaUid Identificador del especialista de la sala.
+     * @param oyente          Callback que recibe cada mensaje.
      * @return El escuchador registrado, necesario para liberarlo después.
      */
-    public static ChildEventListener escucharMensajes(String pacienteUid, OnMensajeListener oyente) {
+    public static ChildEventListener escucharMensajes(String pacienteUid, String especialistaUid,
+                                                      OnMensajeListener oyente) {
         ChildEventListener escuchador = new ChildEventListener() {
             @Override
             public void onChildAdded(@NonNull DataSnapshot snapshot, @Nullable String anterior) {
@@ -78,31 +82,34 @@ public class ChatController {
             public void onCancelled(@NonNull DatabaseError error) {
             }
         };
-        referenciaMensajes(pacienteUid).addChildEventListener(escuchador);
+        referenciaMensajes(pacienteUid, especialistaUid).addChildEventListener(escuchador);
         return escuchador;
     }
 
     /**
      * Elimina un escuchador registrado con {@link #escucharMensajes}.
      *
-     * @param pacienteUid Identificador del paciente dueño de la sala.
-     * @param escuchador  Escuchador devuelto al registrarlo.
+     * @param pacienteUid     Identificador del paciente de la sala.
+     * @param especialistaUid Identificador del especialista de la sala.
+     * @param escuchador      Escuchador devuelto al registrarlo.
      */
-    public static void dejarDeEscuchar(String pacienteUid, ChildEventListener escuchador) {
-        referenciaMensajes(pacienteUid).removeEventListener(escuchador);
+    public static void dejarDeEscuchar(String pacienteUid, String especialistaUid,
+                                       ChildEventListener escuchador) {
+        referenciaMensajes(pacienteUid, especialistaUid).removeEventListener(escuchador);
     }
 
     /**
      * Envía un mensaje a una sala con clave generada por push().getKey().
      *
-     * @param pacienteUid Identificador del paciente dueño de la sala.
-     * @param autorUid    Identificador de quien escribe (paciente o especialista).
-     * @param texto       Contenido del mensaje.
-     * @param callback    Callback con el resultado del envío.
+     * @param pacienteUid     Identificador del paciente de la sala.
+     * @param especialistaUid Identificador del especialista de la sala.
+     * @param autorUid        Identificador de quien escribe (paciente o especialista).
+     * @param texto           Contenido del mensaje.
+     * @param callback        Callback con el resultado del envío.
      */
-    public static void enviarMensaje(String pacienteUid, String autorUid, String texto,
-                                     OnResultCallback callback) {
-        DatabaseReference nodo = referenciaMensajes(pacienteUid);
+    public static void enviarMensaje(String pacienteUid, String especialistaUid, String autorUid,
+                                     String texto, OnResultCallback callback) {
+        DatabaseReference nodo = referenciaMensajes(pacienteUid, especialistaUid);
         String mensajeId = nodo.push().getKey();
         if (mensajeId == null) {
             callback.onResult(false);
@@ -123,10 +130,12 @@ public class ChatController {
     /**
      * Obtiene la referencia al nodo de mensajes de una sala.
      *
-     * @param pacienteUid Identificador del paciente dueño de la sala.
-     * @return Referencia a "chats/{pacienteUid}/mensajes".
+     * @param pacienteUid     Identificador del paciente de la sala.
+     * @param especialistaUid Identificador del especialista de la sala.
+     * @return Referencia a "chats/{pacienteUid}/{especialistaUid}/mensajes".
      */
-    private static DatabaseReference referenciaMensajes(String pacienteUid) {
-        return FirebaseDatabase.getInstance().getReference(NODO_CHATS).child(pacienteUid).child(NODO_MENSAJES);
+    private static DatabaseReference referenciaMensajes(String pacienteUid, String especialistaUid) {
+        return FirebaseDatabase.getInstance().getReference(NODO_CHATS).child(pacienteUid)
+                .child(especialistaUid).child(NODO_MENSAJES);
     }
 }

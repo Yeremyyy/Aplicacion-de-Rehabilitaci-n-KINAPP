@@ -77,6 +77,7 @@ public class DetallePacienteActivity extends ActividadAutenticada {
         findViewById(R.id.btn_chat_paciente).setOnClickListener(v -> {
             Intent intent = new Intent(this, ChatActivity.class);
             intent.putExtra(ChatActivity.EXTRA_PACIENTE_ID, pacienteId);
+            intent.putExtra(ChatActivity.EXTRA_ESPECIALISTA_ID, UsuarioController.getUsuarioActual().getUid());
             intent.putExtra(ChatActivity.EXTRA_TITULO, pacienteNombre);
             startActivity(intent);
         });

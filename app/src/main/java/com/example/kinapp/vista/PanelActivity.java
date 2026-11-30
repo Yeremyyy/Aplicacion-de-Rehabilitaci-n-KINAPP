@@ -196,6 +196,7 @@ public class PanelActivity extends ActividadAutenticada {
         EspecialistaController.obtenerNombreEspecialista(usuario.getEspecialistaId(), nombre -> {
             Intent intent = new Intent(PanelActivity.this, ChatActivity.class);
             intent.putExtra(ChatActivity.EXTRA_PACIENTE_ID, usuario.getUid());
+            intent.putExtra(ChatActivity.EXTRA_ESPECIALISTA_ID, usuario.getEspecialistaId());
             intent.putExtra(ChatActivity.EXTRA_TITULO, nombre != null ? nombre : "Tu especialista");
             startActivity(intent);
         });
