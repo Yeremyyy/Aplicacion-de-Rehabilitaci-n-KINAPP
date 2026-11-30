@@ -45,11 +45,13 @@
 - **Sincronización con la nube**: cada sesión se guarda también en Realtime Database con clave `push().getKey()`.
 - **Progreso**: sesiones totales, días con actividad (racha) y adherencia mensual.
 - **Vínculo con el especialista**: el paciente elige a su especialista desde el Perfil.
+- **Panel del especialista**: lista en tiempo real de los pacientes vinculados, detalle con adherencia y rutina pendiente, y asignación de rutinas de sentadillas con la cantidad de repeticiones que el especialista elija.
+- **Chat paciente-especialista en tiempo real** (`ChildEventListener`): cada pareja paciente-especialista tiene su propia conversación; al cambiar de especialista se abre un chat distinto y los historiales no se mezclan.
 - **Perfil**: edición de teléfono, notificación local de recordatorio (prueba) y cierre de sesión.
 
 ### Alcance y próximas etapas
 
-La capa de datos del especialista (directorio, vínculo con pacientes, lista reactiva de pacientes y asignación de rutinas) está implementada y protegida por reglas de seguridad. La **interfaz del especialista** (lista de pacientes y asignación desde la app) y el **chat** paciente-especialista corresponden a la etapa final. También quedan fuera: recordatorios programados, ejercicios adicionales a las sentadillas y foto de perfil con `FileProvider`.
+La capa de datos del especialista (directorio, vínculo con pacientes, lista reactiva de pacientes y asignación de rutinas), su interfaz y el chat paciente-especialista están implementados y protegidos por reglas de seguridad. Quedan fuera del alcance: recordatorios programados, ejercicios adicionales a las sentadillas y foto de perfil con `FileProvider`.
 
 ---
 
@@ -60,7 +62,7 @@ La capa de datos del especialista (directorio, vínculo con pacientes, lista rea
                │  eventos del usuario / callbacks
                ▼
 [ Controlador (UsuarioController, RutinaController, EspecialistaController,
-               SesionController, ProgresoController, SentadillaAnalizador, AppExecutors) ]
+               ChatController, SesionController, ProgresoController, SentadillaAnalizador, AppExecutors) ]
                │                                   │
                ▼ consultas parametrizadas          ▼ listeners y escrituras
         [ SQLite (DatabaseHelper) ]        [ Firebase Auth + Realtime Database ]
@@ -68,9 +70,9 @@ La capa de datos del especialista (directorio, vínculo con pacientes, lista rea
 
 | Capa | Paquete | Responsabilidad |
 |---|---|---|
-| Modelo | `modelo/` | Entidades (`Usuario`, `RutinaAsignada`, `Sesion`, `UsuarioResumen`, `Rutina`) y clases contrato (`UsuarioContract`, `RutinaContract`). |
+| Modelo | `modelo/` | Entidades (`Usuario`, `RutinaAsignada`, `Sesion`, `UsuarioResumen`, `Rutina`, `Mensaje`) y clases contrato (`UsuarioContract`, `RutinaContract`). |
 | Vista | `vista/` | Activities, layouts XML, `PoseOverlayView` y adaptadores. `ActividadAutenticada` es la clase base de las pantallas que exigen sesión y restaura al usuario si Android recrea el proceso. |
-| Controlador | `controlador/` | Lógica de negocio y acceso a datos: `UsuarioController` (Firebase Auth y perfil), `RutinaController` (rutina asignada y sesiones en la nube), `EspecialistaController` (vínculo y pacientes), `SesionController` (CRUD en SQLite), `ProgresoController` (estadísticas), `DatabaseHelper`, `SentadillaAnalizador` y `AppExecutors`. |
+| Controlador | `controlador/` | Lógica de negocio y acceso a datos: `UsuarioController` (Firebase Auth y perfil), `RutinaController` (rutina asignada y sesiones en la nube), `EspecialistaController` (vínculo y pacientes), `ChatController` (salas de chat por pareja paciente-especialista), `SesionController` (CRUD en SQLite), `ProgresoController` (estadísticas), `DatabaseHelper`, `SentadillaAnalizador` y `AppExecutors`. |
 
 ---
 
@@ -115,8 +117,8 @@ Las operaciones de Firebase (`Task`, `ValueEventListener`) son asíncronas y ent
 |---|---|
 | **Consultas parametrizadas** | Todas las operaciones SQLite usan `selectionArgs`, `?` y `ContentValues`; los nombres de tablas y columnas provienen de las clases contrato. |
 | **Autenticación gestionada** | Firebase Authentication almacena y verifica las credenciales en el servidor; la app nunca guarda contraseñas. El cambio de contraseña exige reautenticación con la actual. |
-| **Reglas de Realtime Database** | Versionadas en `database.rules.json`. Acceso denegado por defecto; cada paciente accede solo a sus datos; el especialista solo a los de sus pacientes vinculados; el rol no puede modificarse después del registro; los mensajes son inmutables; todos los campos tienen validación de tipo y longitud. |
-| **`FLAG_SECURE`** | Activo en `LoginActivity`, `RegistroActivity`, `PerfilActivity`, `CamaraGuiadaActivity`, `ResumenRutinaActivity` y `SesionesActivity`: bloquea capturas y grabaciones de pantalla. |
+| **Reglas de Realtime Database** | Versionadas en `database.rules.json`. Acceso denegado por defecto; cada paciente accede solo a sus datos; el especialista solo a los de sus pacientes vinculados; el rol no puede modificarse después del registro; cada sala de chat solo admite al paciente y a su especialista vinculado y los mensajes son inmutables; todos los campos tienen validación de tipo y longitud. |
+| **`FLAG_SECURE`** | Activo en `LoginActivity`, `RegistroActivity`, `PerfilActivity`, `CamaraGuiadaActivity`, `ResumenRutinaActivity`, `SesionesActivity`, `ChatActivity`, `EspecialistaActivity` y `DetallePacienteActivity`: bloquea capturas y grabaciones de pantalla. |
 | **Componentes privados** | Todas las Activities tienen `android:exported="false"`, excepto `LoginActivity` (launcher). |
 | **Respaldo desactivado** | `android:allowBackup="false"`: la base de datos local no se incluye en copias de seguridad. |
 | **Permisos mínimos** | Solo cámara, ubicación (fina y aproximada) y notificaciones, todos usados por la app. |
@@ -172,6 +174,7 @@ erDiagram
     USUARIOS ||--o{ RUTINAS_ASIGNADAS : "recibe"
     USUARIOS ||--o{ SESIONES : "realiza"
     USUARIOS ||--o{ MENSAJES : "chat"
+    ESPECIALISTAS ||--o{ MENSAJES : "chat"
     ESPECIALISTAS ||--o{ PACIENTES_DE_ESPECIALISTA : "supervisa"
     USUARIOS {
         string uid PK
@@ -209,6 +212,7 @@ erDiagram
     MENSAJES {
         string mensajeId PK
         string pacienteId FK
+        string especialistaId FK
         string autorId
         string texto
     }
@@ -220,7 +224,7 @@ especialistas/{uid}/nombre                       directorio de especialistas
 pacientesDeEspecialista/{espUid}/{pacUid}/nombre pacientes vinculados
 rutinasAsignadas/{pacUid}/{rutinaId}             rutinas (clave push().getKey())
 sesiones/{pacUid}/{sesionId}                     sesiones sincronizadas (clave push().getKey())
-chats/{pacUid}/mensajes/{mensajeId}              mensajes del chat
+chats/{pacUid}/{espUid}/mensajes/{mensajeId}     mensajes del chat (una sala por pareja)
 ```
 
 ---
@@ -251,11 +255,16 @@ chats/{pacUid}/mensajes/{mensajeId}              mensajes del chat
 
 - **Mis sesiones** (`SesionesActivity`): lista del historial local, valoración con estrellas y eliminación de sesiones.
 - **Progreso** (`ProgresoActivity`): sesiones totales, racha (días distintos con al menos una rutina) y adherencia mensual (días con rutina respecto a los días del mes, con tope del 100 %).
-- **Perfil** (`PerfilActivity`): actualizar teléfono, cambiar contraseña, elegir especialista, activar o silenciar notificaciones y cerrar sesión.
+- **Perfil** (`PerfilActivity`): actualizar teléfono, cambiar contraseña, elegir o cambiar de especialista, activar o silenciar notificaciones y cerrar sesión.
 
 | Progreso | Perfil |
 |---|---|
 | ![Progreso](app/src/main/assets/capturas/progreso.jpeg) | ![Perfil](app/src/main/assets/capturas/perfil.png) |
+
+### Chat y panel del especialista
+
+- **Paciente**: en el Panel, la opción **Mensajes** abre el chat con su especialista (`ChatActivity`). Si aún no eligió uno, la app lo invita a hacerlo desde el Perfil. Cada especialista tiene su propia conversación: al cambiar de especialista el chat parte vacío y, al volver al anterior, reaparece su historial.
+- **Especialista** (`EspecialistaActivity`): lista en tiempo real de los pacientes que lo eligieron. Al abrir un paciente (`DetallePacienteActivity`) ve su adherencia y su rutina pendiente, puede asignarle una rutina de sentadillas con las repeticiones que decida y abrir el chat con él.
 
 ---
 
