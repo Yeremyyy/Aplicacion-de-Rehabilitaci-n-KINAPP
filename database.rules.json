@@ -131,22 +131,16 @@
 
     "chats": {
       "$pacienteId": {
-        "mensajes": {
-          ".read": "auth != null && (auth.uid === $pacienteId || root.child('usuarios').child($pacienteId).child('especialistaId').val() === auth.uid)",
-          "$mensajeId": {
-            ".write": "auth != null && !data.exists() && (auth.uid === $pacienteId || root.child('usuarios').child($pacienteId).child('especialistaId').val() === auth.uid)",
-            ".validate": "newData.hasChildren(['autorId', 'texto', 'enviadoEn'])",
-            "autorId": {
-              ".validate": "newData.val() === auth.uid"
-            },
-            "texto": {
-              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
-            },
-            "enviadoEn": {
-              ".validate": "newData.isNumber()"
-            },
-            "$otro": {
-              ".validate": false
+        "$especialistaId": {
+          "mensajes": {
+            ".read": "auth != null && (auth.uid === $pacienteId || (auth.uid === $especialistaId && root.child('usuarios').child($pacienteId).child('especialistaId').val() === auth.uid))",
+            "$mensajeId": {
+              ".write": "auth != null && !data.exists() && root.child('usuarios').child($pacienteId).child('especialistaId').val() === $especialistaId && (auth.uid === $pacienteId || auth.uid === $especialistaId)",
+              ".validate": "newData.hasChildren(['autorId', 'texto', 'enviadoEn'])",
+              "autorId": { ".validate": "newData.val() === auth.uid" },
+              "texto": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500" },
+              "enviadoEn": { ".validate": "newData.isNumber()" },
+              "$otro": { ".validate": false }
             }
           }
         }
