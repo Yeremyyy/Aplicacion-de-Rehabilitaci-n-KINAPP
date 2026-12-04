@@ -11,8 +11,11 @@ import com.google.firebase.database.ServerValue;
 import com.google.firebase.database.ValueEventListener;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -87,6 +90,54 @@ public class RutinaController {
      */
     public static void dejarDeEscuchar(String pacienteUid, ValueEventListener escuchador) {
         referenciaRutinas(pacienteUid).removeEventListener(escuchador);
+    }
+
+    /**
+     * Interfaz para recibir el historial completo de rutinas asignadas a un paciente.
+     */
+    public interface OnHistorialListener {
+        /**
+         * Se invoca cada vez que cambia el conjunto de rutinas del paciente.
+         *
+         * @param rutinas Rutinas del paciente con las pendientes primero y, dentro de cada grupo,
+         *                de la más reciente a la más antigua; vacía si no tiene ninguna.
+         */
+        void onHistorial(List<RutinaAsignada> rutinas);
+    }
+
+    /**
+     * Escucha en tiempo real todas las rutinas asignadas a un paciente, pendientes y completadas.
+     * El escuchador devuelto debe liberarse con {@link #dejarDeEscuchar}.
+     *
+     * @param pacienteUid Identificador del paciente.
+     * @param oyente      Receptor de la lista actualizada; también se invoca con una lista vacía
+     *                    si la lectura es cancelada.
+     * @return Escuchador registrado, necesario para liberarlo después.
+     */
+    public static ValueEventListener escucharHistorial(String pacienteUid, OnHistorialListener oyente) {
+        ValueEventListener escuchador = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                List<RutinaAsignada> rutinas = new ArrayList<>();
+                for (DataSnapshot hijo : snapshot.getChildren()) {
+                    rutinas.add(desdeSnapshot(hijo));
+                }
+                Collections.sort(rutinas, (a, b) -> {
+                    if (a.esPendiente() != b.esPendiente()) {
+                        return a.esPendiente() ? -1 : 1;
+                    }
+                    return Long.compare(b.getCreadaEn(), a.getCreadaEn());
+                });
+                oyente.onHistorial(rutinas);
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                oyente.onHistorial(new ArrayList<>());
+            }
+        };
+        referenciaRutinas(pacienteUid).addValueEventListener(escuchador);
+        return escuchador;
     }
 
     /**
