@@ -5,30 +5,21 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 import com.example.kinapp.modelo.RutinaContract.RutinaEntry;
-import com.example.kinapp.modelo.UsuarioContract.UsuarioEntry;
 
 /**
- * Clase auxiliar encargada de la gestión, creación y actualización de la base de datos SQLite.
- * Extiende de SQLiteOpenHelper y utiliza las clases contrato para construir
- * las sentencias SQL de forma segura, evitando cadenas quemadas.
+ * Gestiona la creación y actualización de la base de datos local SQLite de KINAPP.
+ * La base guarda únicamente el historial de sesiones del paciente en el dispositivo; las cuentas
+ * de usuario y sus credenciales las administra Firebase Authentication.
  */
 public class DatabaseHelper extends SQLiteOpenHelper {
 
-    public static final int DATABASE_VERSION = 4;
+    /** Versión del esquema. Debe aumentarse cada vez que cambie la estructura de las tablas. */
+    public static final int DATABASE_VERSION = 5;
+
+    /** Nombre del archivo de la base de datos en el almacenamiento interno de la app. */
     public static final String DATABASE_NAME = "KinApp.db";
 
-    private static final String SQL_CREATE_ENTRIES =
-            "CREATE TABLE IF NOT EXISTS " + UsuarioEntry.TABLE_NAME + " (" +
-                    UsuarioEntry._ID + " INTEGER PRIMARY KEY," +
-                    UsuarioEntry.COLUMN_CORREO + " TEXT UNIQUE," +
-                    UsuarioEntry.COLUMN_CONTRASENA + " TEXT," +
-                    UsuarioEntry.COLUMN_NOMBRE + " TEXT," +
-                    UsuarioEntry.COLUMN_FECHA + " TEXT," +
-                    UsuarioEntry.COLUMN_TELEFONO + " TEXT," +
-                    UsuarioEntry.COLUMN_UBICACION + " TEXT)";
-
-    private static final String SQL_DELETE_ENTRIES =
-            "DROP TABLE IF EXISTS " + UsuarioEntry.TABLE_NAME;
+    private static final String TABLA_USUARIOS_OBSOLETA = "usuarios";
 
     private static final String SQL_CREATE_HISTORIAL =
             "CREATE TABLE IF NOT EXISTS " + RutinaEntry.TABLE_NAME + " (" +
@@ -44,41 +35,43 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             "DROP TABLE IF EXISTS " + RutinaEntry.TABLE_NAME;
 
     /**
-     * Constructor principal para el gestor de base de datos.
-     * Inicializa la conexión con el archivo local "KinApp.db".
+     * Construye el ayudante de base de datos. La base se crea o se abre de forma diferida,
+     * la primera vez que se pide una instancia escribible o de solo lectura.
      *
-     * @param context Contexto de la aplicación o actividad que solicita el acceso a SQLite.
+     * @param context Contexto de la aplicación o de la Activity que usará la base de datos.
      */
     public DatabaseHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
     }
 
     /**
-     * Se ejecuta automáticamente la primera vez que la aplicación intenta acceder a la base de datos y esta no existe.
-     * Responsable de estructurar el esquema inicial construyendo las tablas necesarias.
+     * Se ejecuta cuando la base de datos se crea por primera vez. Crea la tabla del historial.
      *
-     * @param db Instancia en modo escritura de la base de datos recién creada.
-     * @throws android.database.SQLException Si ocurre un error de sintaxis al ejecutar las sentencias CREATE TABLE.
+     * @param db Base de datos recién creada.
      */
     @Override
     public void onCreate(SQLiteDatabase db) {
-        db.execSQL(SQL_CREATE_ENTRIES);
         db.execSQL(SQL_CREATE_HISTORIAL);
     }
 
     /**
-     * Se activa automáticamente cuando se detecta un incremento en la constante DATABASE_VERSION.
-     * Gestiona la migración eliminando las tablas antiguas y volviendo a ejecutar onCreate.
+     * Migra la base de datos a la versión nueva conservando el historial del usuario.
+     * Antes de la versión 4 la estructura del historial era incompatible y se recrea; desde la
+     * versión 5 se elimina la tabla de usuarios, que ya no se utiliza porque la autenticación
+     * pasó a Firebase.
      *
-     * @param db         Instancia de la base de datos que requiere la actualización.
-     * @param oldVersion Número de versión antigua almacenada actualmente en el dispositivo físico.
-     * @param newVersion Número de versión nueva definida en el código fuente.
-     * @throws android.database.SQLException Si falla la sentencia DROP TABLE durante la migración.
+     * @param db         Base de datos que se está actualizando.
+     * @param oldVersion Versión del esquema instalada en el dispositivo.
+     * @param newVersion Versión del esquema que exige esta versión de la app.
      */
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL(SQL_DELETE_ENTRIES);
-        db.execSQL(SQL_DELETE_HISTORIAL);
-        onCreate(db);
+        if (oldVersion < 4) {
+            db.execSQL(SQL_DELETE_HISTORIAL);
+            db.execSQL(SQL_CREATE_HISTORIAL);
+        }
+        if (oldVersion < 5) {
+            db.execSQL("DROP TABLE IF EXISTS " + TABLA_USUARIOS_OBSOLETA);
+        }
     }
 }
