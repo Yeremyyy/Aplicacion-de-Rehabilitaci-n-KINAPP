@@ -98,12 +98,14 @@ public class CamaraGuiadaActivity extends AppCompatActivity implements Sentadill
         metaRepeticiones = getIntent().getIntExtra(RutinaAsignada.EXTRA_META, RutinaAsignada.REPETICIONES_POR_DEFECTO);
         rutinaId = getIntent().getStringExtra(RutinaAsignada.EXTRA_RUTINA_ID);
         txtContador.setText("0 / " + metaRepeticiones);
+        TextView txtTitulo = findViewById(R.id.txt_titulo_ejecucion);
+        txtTitulo.setText("Sentadillas (" + metaRepeticiones + " reps)");
 
         cameraExecutor = Executors.newSingleThreadExecutor();
 
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
-                tts.setLanguage(new Locale("es", "CL"));
+                tts.setLanguage(Locale.forLanguageTag("es-CL"));
             }
         });
 
@@ -217,6 +219,7 @@ public class CamaraGuiadaActivity extends AppCompatActivity implements Sentadill
     public void onRepeticion(int reps) {
         runOnUiThread(() -> {
             txtContador.setText(reps + " / " + metaRepeticiones);
+            Animaciones.pulso(txtContador);
 
             if (reps < metaRepeticiones) {
                 if (sonidoActivado && tts != null) tts.speak(String.valueOf(reps), TextToSpeech.QUEUE_FLUSH, null, null);
@@ -232,11 +235,11 @@ public class CamaraGuiadaActivity extends AppCompatActivity implements Sentadill
 
                 manejador.postDelayed(() -> {
                     Intent intent = new Intent(CamaraGuiadaActivity.this, ResumenRutinaActivity.class);
-                    intent.putExtra("duracion_seg", duracionSeg);
-                    intent.putExtra("repeticiones", reps);
+                    intent.putExtra(ResumenRutinaActivity.EXTRA_DURACION, duracionSeg);
+                    intent.putExtra(ResumenRutinaActivity.EXTRA_REPETICIONES, reps);
                     intent.putExtra(RutinaAsignada.EXTRA_META, metaRepeticiones);
                     intent.putExtra(RutinaAsignada.EXTRA_RUTINA_ID, rutinaId);
-                    intent.putExtra("correcciones", correcciones);
+                    intent.putExtra(ResumenRutinaActivity.EXTRA_CORRECCIONES, correcciones);
                     startActivity(intent);
                     finish();
                 }, 2500);
