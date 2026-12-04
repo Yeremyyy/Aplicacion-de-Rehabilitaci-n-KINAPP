@@ -2,7 +2,6 @@
   "rules": {
     ".read": false,
     ".write": false,
-
     "usuarios": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('usuarios').child($uid).child('especialistaId').val() === auth.uid)",
@@ -33,10 +32,19 @@
         },
         "$otro": {
           ".validate": false
+        },
+        ".validate": "newData.hasChildren(['nombre', 'correo', 'rol'])",
+        "rut": {
+          ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 12"
+        },
+        "registroSis": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30"
+        },
+        "institucion": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
         }
       }
     },
-
     "especialistas": {
       ".read": "auth != null",
       "$uid": {
@@ -49,7 +57,6 @@
         }
       }
     },
-
     "pacientesDeEspecialista": {
       "$especialistaId": {
         ".read": "auth != null && auth.uid === $especialistaId",
@@ -64,7 +71,6 @@
         }
       }
     },
-
     "rutinasAsignadas": {
       "$pacienteId": {
         ".read": "auth != null && (auth.uid === $pacienteId || root.child('usuarios').child($pacienteId).child('especialistaId').val() === auth.uid)",
@@ -77,22 +83,22 @@
             ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
           },
           "estado": {
-            ".write": "auth != null && auth.uid === $pacienteId && data.exists()",
+            ".write": "auth != null && auth.uid === $pacienteId && data.val() === 'pendiente' && newData.val() === 'completada'",
             ".validate": "newData.isString() && (newData.val() === 'pendiente' || newData.val() === 'completada')"
           },
           "especialistaId": {
-            ".validate": "newData.isString()"
+            ".validate": "newData.isString() && newData.val() === auth.uid"
           },
           "creadaEn": {
             ".validate": "newData.isNumber()"
           },
           "$otro": {
             ".validate": false
-          }
+          },
+          ".validate": "newData.hasChildren(['ejercicio', 'repeticiones', 'estado', 'especialistaId', 'creadaEn'])"
         }
       }
     },
-
     "sesiones": {
       "$pacienteId": {
         ".read": "auth != null && (auth.uid === $pacienteId || root.child('usuarios').child($pacienteId).child('especialistaId').val() === auth.uid)",
@@ -124,11 +130,11 @@
           },
           "$otro": {
             ".validate": false
-          }
+          },
+          ".validate": "newData.hasChildren(['repeticiones', 'meta', 'duracionSeg', 'fecha', 'creadaEn'])"
         }
       }
     },
-
     "chats": {
       "$pacienteId": {
         "$especialistaId": {
@@ -137,10 +143,18 @@
             "$mensajeId": {
               ".write": "auth != null && !data.exists() && root.child('usuarios').child($pacienteId).child('especialistaId').val() === $especialistaId && (auth.uid === $pacienteId || auth.uid === $especialistaId)",
               ".validate": "newData.hasChildren(['autorId', 'texto', 'enviadoEn'])",
-              "autorId": { ".validate": "newData.val() === auth.uid" },
-              "texto": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500" },
-              "enviadoEn": { ".validate": "newData.isNumber()" },
-              "$otro": { ".validate": false }
+              "autorId": {
+                ".validate": "newData.val() === auth.uid"
+              },
+              "texto": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+              },
+              "enviadoEn": {
+                ".validate": "newData.isNumber()"
+              },
+              "$otro": {
+                ".validate": false
+              }
             }
           }
         }
