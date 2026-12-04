@@ -1,6 +1,6 @@
 package com.example.kinapp.vista;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -13,9 +13,9 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.example.kinapp.R;
 import com.example.kinapp.controlador.UsuarioController;
 import com.example.kinapp.modelo.Usuario;
@@ -30,6 +30,8 @@ import com.example.kinapp.controlador.EspecialistaController;
  */
 public class PerfilActivity extends ActividadAutenticada {
 
+    private static final String PATRON_TELEFONO = "[+0-9 ]{8,20}";
+
     private TextView txtNombre;
     private TextView txtCorreo;
     private TextView txtTelefonoValor;
@@ -43,6 +45,7 @@ public class PerfilActivity extends ActividadAutenticada {
     private Switch switchNotificaciones;
     private BottomNavigationView bottomNav;
     private TextView txtKineAsignado;
+    private IndicadorCarga indicador;
 
     /**
      * Inicializa los componentes de la interfaz de usuario del perfil, recupera los datos
@@ -59,6 +62,7 @@ public class PerfilActivity extends ActividadAutenticada {
         }
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_perfil);
+        indicador = new IndicadorCarga(this);
 
         txtNombre = findViewById(R.id.txt_nombre_perfil);
         txtCorreo = findViewById(R.id.txt_correo_valor);
@@ -98,7 +102,7 @@ public class PerfilActivity extends ActividadAutenticada {
         btnEditarTelefono.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                AlertDialog.Builder builder = new AlertDialog.Builder(PerfilActivity.this);
+                AlertDialog.Builder builder = new MaterialAlertDialogBuilder(PerfilActivity.this);
                 builder.setTitle("Actualizar teléfono");
                 final EditText input = new EditText(PerfilActivity.this);
                 input.setInputType(InputType.TYPE_CLASS_PHONE);
@@ -106,7 +110,9 @@ public class PerfilActivity extends ActividadAutenticada {
 
                 builder.setPositiveButton("Guardar", (dialog, which) -> {
                     String nuevoTel = input.getText().toString().trim();
-                    if (!nuevoTel.isEmpty()) {
+                    if (!nuevoTel.matches(PATRON_TELEFONO)) {
+                        Toast.makeText(PerfilActivity.this, "Ingresa un teléfono válido, por ejemplo +56 9 1234 5678", Toast.LENGTH_LONG).show();
+                    } else {
                         UsuarioController.actualizarTelefono(nuevoTel, exito -> {
                             if (exito) {
                                 cargarDatosPerfil();
@@ -123,6 +129,7 @@ public class PerfilActivity extends ActividadAutenticada {
         });
 
         btnCambiarPass.setOnClickListener(v -> mostrarDialogoContrasena());
+        btnPrivacidad.setOnClickListener(v -> mostrarDialogoPrivacidad());
 
         btnCerrarSesion.setOnClickListener(v -> {
             UsuarioController.cerrarSesion();
@@ -132,27 +139,7 @@ public class PerfilActivity extends ActividadAutenticada {
             finish();
         });
 
-        bottomNav.setSelectedItemId(R.id.nav_perfil);
-        bottomNav.setOnItemSelectedListener(item -> {
-            int itemId = item.getItemId();
-
-            if (itemId == R.id.nav_inicio) {
-                startActivity(new Intent(PerfilActivity.this, PanelActivity.class));
-                overridePendingTransition(0, 0);
-                return true;
-            } else if (itemId == R.id.nav_rutinas) {
-                startActivity(new Intent(PerfilActivity.this, RutinasActivity.class));
-                overridePendingTransition(0, 0);
-                return true;
-            } else if (itemId == R.id.nav_progreso) {
-                startActivity(new Intent(PerfilActivity.this, ProgresoActivity.class));
-                overridePendingTransition(0, 0);
-                return true;
-            } else if (itemId == R.id.nav_perfil) {
-                return true;
-            }
-            return false;
-        });
+        NavegacionInferior.configurar(this, bottomNav, R.id.nav_perfil);
     }
 
     /**
@@ -189,14 +176,18 @@ public class PerfilActivity extends ActividadAutenticada {
         etNueva.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         contenedor.addView(etNueva);
 
-        new AlertDialog.Builder(this).setTitle("Cambiar contraseña").setView(contenedor).setPositiveButton("Actualizar", (dialogo, which) -> {
+        new MaterialAlertDialogBuilder(this).setTitle("Cambiar contraseña").setView(contenedor).setPositiveButton("Actualizar", (dialogo, which) -> {
             String actual = etActual.getText().toString().trim();
             String nueva = etNueva.getText().toString().trim();
             if (actual.isEmpty() || nueva.length() < 6) {
                 Toast.makeText(PerfilActivity.this, "Completa ambos campos; la nueva debe tener al menos 6 caracteres", Toast.LENGTH_LONG).show();
                 return;
             }
-            UsuarioController.actualizarContrasena(actual, nueva, (exito, mensaje) -> Toast.makeText(PerfilActivity.this, exito ? "Contraseña actualizada con éxito" : mensaje, Toast.LENGTH_LONG).show());
+            indicador.mostrar();
+            UsuarioController.actualizarContrasena(actual, nueva, (exito, mensaje) -> {
+                indicador.ocultar();
+                Toast.makeText(PerfilActivity.this, exito ? "Contraseña actualizada con éxito" : mensaje, Toast.LENGTH_LONG).show();
+            });
         }).setNegativeButton("Cancelar", (dialogo, which) -> dialogo.cancel()).show();
     }
 
@@ -224,7 +215,9 @@ public class PerfilActivity extends ActividadAutenticada {
             return;
         }
 
+        indicador.mostrar();
         EspecialistaController.listarEspecialistas(lista -> {
+            indicador.ocultar();
             if (lista.isEmpty()) {
                 Toast.makeText(PerfilActivity.this, "Aún no hay especialistas registrados", Toast.LENGTH_SHORT).show();
                 return;
@@ -235,14 +228,32 @@ public class PerfilActivity extends ActividadAutenticada {
                 nombres[i] = lista.get(i).getNombre();
             }
 
-            new AlertDialog.Builder(PerfilActivity.this).setTitle("Elige tu especialista").setItems(nombres, (dialogo, posicion) -> EspecialistaController.elegirEspecialista(u, lista.get(posicion), exito -> {
+            new MaterialAlertDialogBuilder(PerfilActivity.this).setTitle("Elige tu especialista").setItems(nombres, (dialogo, posicion) -> {
+                indicador.mostrar();
+                EspecialistaController.elegirEspecialista(u, lista.get(posicion), exito -> {
+                indicador.ocultar();
                 if (exito) {
                     actualizarEspecialistaAsignado();
                     Toast.makeText(PerfilActivity.this, "Especialista asignado", Toast.LENGTH_SHORT).show();
                 } else {
                     Toast.makeText(PerfilActivity.this, "No se pudo asignar el especialista", Toast.LENGTH_SHORT).show();
                 }
-            })).show();
+            });
+            }).show();
         });
+    }
+
+    /**
+     * Muestra un resumen claro de qué datos usa KINAPP y quién puede verlos.
+     */
+    private void mostrarDialogoPrivacidad() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Tu privacidad")
+                .setMessage("La cámara analiza tu movimiento en tiempo real dentro del teléfono. KINAPP no guarda fotos ni video.\n\n"
+                        + "Tu historial de sesiones se guarda en este dispositivo y en tu cuenta.\n\n"
+                        + "Solo tú y el especialista que elijas pueden ver tu información.\n\n"
+                        + "Las capturas y la grabación de pantalla están bloqueadas en las pantallas con datos personales.")
+                .setPositiveButton("Entendido", null)
+                .show();
     }
 }
