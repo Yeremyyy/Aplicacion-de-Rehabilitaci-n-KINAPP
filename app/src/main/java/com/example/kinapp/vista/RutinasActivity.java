@@ -2,80 +2,108 @@ package com.example.kinapp.vista;
 
 import android.content.Intent;
 import android.os.Bundle;
-import androidx.appcompat.app.AppCompatActivity;
+import android.view.View;
+import android.widget.TextView;
+import android.widget.Toast;
+
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.example.kinapp.controlador.UsuarioController;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.example.kinapp.R;
 import com.example.kinapp.controlador.RutinaAdapter;
-import com.example.kinapp.modelo.Rutina;
-import java.util.ArrayList;
-import java.util.List;
+import com.example.kinapp.controlador.RutinaController;
+import com.example.kinapp.controlador.UsuarioController;
+import com.example.kinapp.modelo.RutinaAsignada;
+import com.example.kinapp.modelo.Usuario;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.firebase.database.ValueEventListener;
 
 /**
- * Lista las rutinas disponibles en un RecyclerView y ofrece la navegación inferior. En este avance
- * las rutinas son datos de ejemplo; el catálogo real se incorporará en una etapa posterior.
+ * Pantalla con todas las rutinas que el especialista asignó al paciente, pendientes y
+ * completadas. La lista se actualiza en tiempo real mediante un ValueEventListener de Firebase.
+ * Tocar una rutina pendiente inicia la calibración y la sesión guiada de esa rutina.
  */
-public class RutinasActivity extends ActividadAutenticada {
+public class RutinasActivity extends ActividadAutenticada implements RutinaAdapter.OnRutinaListener {
 
-    private RecyclerView recyclerRutinas;
-    private BottomNavigationView bottomNav;
+    private RutinaAdapter adaptador;
+    private TextView txtVacio;
+    private IndicadorCarga indicador;
+    private ValueEventListener oyenteHistorial;
+    private String pacienteUid;
 
     /**
-     * Inicializa la lista de rutinas con datos de ejemplo y configura la navegación inferior.
-     * Será reemplazada por la rutina asignada por el especialista desde Realtime Database.
+     * Enlaza las vistas, prepara la lista y configura la navegación inferior.
+     * Si no hay sesión activa no hace nada: la clase base restaura la sesión o vuelve al login.
      *
-     * @param savedInstanceState Estado guardado previo de la actividad.
-     * @throws android.view.InflateException Si falla la carga del layout XML.
+     * @param savedInstanceState Estado guardado de la Activity, o null en la primera creación.
      */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (UsuarioController.getUsuarioActual() == null) {
+        Usuario usuario = UsuarioController.getUsuarioActual();
+        if (usuario == null) {
             return;
         }
+        pacienteUid = usuario.getUid();
         setContentView(R.layout.activity_rutinas);
 
-        recyclerRutinas = findViewById(R.id.recycler_rutinas);
-        bottomNav = findViewById(R.id.barra_navegacion_rutinas);
+        RecyclerView lista = findViewById(R.id.recycler_rutinas);
+        txtVacio = findViewById(R.id.txt_rutinas_vacio);
+        BottomNavigationView barra = findViewById(R.id.barra_navegacion_rutinas);
 
-        recyclerRutinas.setLayoutManager(new LinearLayoutManager(this));
+        adaptador = new RutinaAdapter(this);
+        lista.setLayoutManager(new LinearLayoutManager(this));
+        lista.setAdapter(adaptador);
+        indicador = new IndicadorCarga(this);
+        NavegacionInferior.configurar(this, barra, R.id.nav_rutinas);
+    }
 
-        List<Rutina> rutinasDePrueba = new ArrayList<>();
-        rutinasDePrueba.add(new Rutina("Fortalecimiento de rodilla", "3 ejercicios · 15 min"));
-        rutinasDePrueba.add(new Rutina("Rotación de hombro", "4 ejercicios · 10 min"));
-        rutinasDePrueba.add(new Rutina("Estiramiento lumbar", "5 ejercicios · 20 min"));
-        rutinasDePrueba.add(new Rutina("Rehabilitación de tobillo", "4 ejercicios · 12 min"));
-
-        RutinaAdapter adapter = new RutinaAdapter(rutinasDePrueba);
-        recyclerRutinas.setAdapter(adapter);
-
-        bottomNav.setSelectedItemId(R.id.nav_rutinas);
-
-        bottomNav.setOnItemSelectedListener(item -> {
-            int itemId = item.getItemId();
-
-            if (itemId == R.id.nav_rutinas) {
-                return true;
-            } else if (itemId == R.id.nav_inicio) {
-                startActivity(new Intent(RutinasActivity.this, PanelActivity.class));
-                overridePendingTransition(0, 0);
-                finish();
-                return true;
-            } else if (itemId == R.id.nav_progreso) {
-                startActivity(new Intent(RutinasActivity.this, ProgresoActivity.class));
-                overridePendingTransition(0, 0);
-                finish();
-                return true;
-            } else if (itemId == R.id.nav_perfil) {
-                startActivity(new Intent(RutinasActivity.this, PerfilActivity.class));
-                overridePendingTransition(0, 0);
-                finish();
-                return true;
-            }
-            return false;
+    /**
+     * Comienza a escuchar el historial de rutinas del paciente y muestra el indicador de carga
+     * hasta recibir la primera respuesta.
+     */
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (pacienteUid == null) {
+            return;
+        }
+        indicador.mostrar();
+        oyenteHistorial = RutinaController.escucharHistorial(pacienteUid, rutinas -> {
+            indicador.ocultar();
+            adaptador.setRutinas(rutinas);
+            txtVacio.setVisibility(rutinas.isEmpty() ? View.VISIBLE : View.GONE);
         });
+    }
+
+    /**
+     * Deja de escuchar Firebase mientras la pantalla no es visible para no consumir datos ni
+     * mantener referencias a una pantalla detenida.
+     */
+    @Override
+    protected void onStop() {
+        if (oyenteHistorial != null) {
+            RutinaController.dejarDeEscuchar(pacienteUid, oyenteHistorial);
+            oyenteHistorial = null;
+        }
+        super.onStop();
+    }
+
+    /**
+     * Reacciona al toque sobre una rutina: si está pendiente inicia la calibración del sensor
+     * con la meta y el identificador de esa rutina; si ya se completó informa al paciente.
+     *
+     * @param rutina Rutina asignada que el usuario tocó.
+     */
+    @Override
+    public void onRutinaSeleccionada(RutinaAsignada rutina) {
+        if (!rutina.esPendiente()) {
+            Toast.makeText(this, "Esta rutina ya está completada", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(this, CalibracionSensorActivity.class);
+        intent.putExtra(RutinaAsignada.EXTRA_META, rutina.getRepeticiones());
+        intent.putExtra(RutinaAsignada.EXTRA_RUTINA_ID, rutina.getId());
+        startActivity(intent);
     }
 }
