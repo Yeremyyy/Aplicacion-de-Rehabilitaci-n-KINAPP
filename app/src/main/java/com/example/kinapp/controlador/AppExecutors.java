@@ -2,85 +2,91 @@ package com.example.kinapp.controlador;
 
 import android.os.Handler;
 import android.os.Looper;
+
+import androidx.annotation.NonNull;
+
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 /**
- * Gestor global de hilos para la aplicación.
- * Permite ejecutar operaciones pesadas (como consultas y escrituras en SQLite en mi caso)
- * en un hilo secundario y retornar los resultados al hilo principal (UI).
+ * Proporciona los hilos de ejecución de la aplicación para evitar bloqueos de la interfaz (ANR).
+ * Reúne tres ejecutores: uno secuencial para el acceso a disco (SQLite), un pequeño grupo de hilos
+ * para operaciones de red o bloqueantes (por ejemplo, la geocodificación) y el hilo principal
+ * para devolver los resultados a la interfaz.
  */
 public class AppExecutors {
 
-    private static final int THREAD_COUNT = 3;
+    private static final int HILOS_RED = 3;
+
+    private static AppExecutors instancia;
 
     private final Executor diskIO;
+    private final Executor networkIO;
     private final Executor mainThread;
 
-    private static AppExecutors instance;
+    /**
+     * Construye el ejecutor de disco, el de red y el ejecutor del hilo principal.
+     */
+    private AppExecutors() {
+        this.diskIO = Executors.newSingleThreadExecutor();
+        this.networkIO = Executors.newFixedThreadPool(HILOS_RED);
+        this.mainThread = new MainThreadExecutor();
+    }
 
     /**
-     * Obtiene la instancia única (Singleton) del administrador de hilos.
+     * Obtiene la instancia única de la clase (patrón Singleton) de forma segura entre hilos.
      *
-     * @return AppExecutors Instancia única configurada para la aplicación.
+     * @return Instancia compartida de AppExecutors.
      */
-    public static AppExecutors getInstance() {
-        if (instance == null) {
-            instance = new AppExecutors(
-                    Executors.newSingleThreadExecutor(),
-                    new MainThreadExecutor()
-            );
+    public static synchronized AppExecutors getInstance() {
+        if (instancia == null) {
+            instancia = new AppExecutors();
         }
-        return instance;
+        return instancia;
     }
 
     /**
-     * Constructor privado del gestor de hilos.
+     * Ejecutor secuencial para operaciones de disco como las consultas a SQLite.
+     * Al ser de un solo hilo, las lecturas y escrituras se ejecutan en orden.
      *
-     * @param diskIO     Ejecutor para tareas de E/S en disco y bases de datos.
-     * @param mainThread Ejecutor para tareas que deben actualizar la interfaz de usuario.
-     */
-    private AppExecutors(Executor diskIO, Executor mainThread) {
-        this.diskIO = diskIO;
-        this.mainThread = mainThread;
-    }
-
-    /**
-     * Proporciona acceso al ejecutor de tareas en segundo plano.
-     *
-     * @return Executor Hilo dedicado a operaciones pesadas fuera del hilo principal.
+     * @return Ejecutor de un solo hilo en segundo plano.
      */
     public Executor diskIO() {
         return diskIO;
     }
 
     /**
-     * Proporciona acceso al ejecutor del hilo principal de Android.
+     * Ejecutor para operaciones bloqueantes de red que no deben retrasar el acceso a disco.
      *
-     * @return Executor Hilo principal encargado del renderizado de la UI.
+     * @return Ejecutor con un grupo fijo de hilos en segundo plano.
+     */
+    public Executor networkIO() {
+        return networkIO;
+    }
+
+    /**
+     * Ejecutor que publica tareas en el hilo principal, el único autorizado a modificar la interfaz.
+     *
+     * @return Ejecutor asociado al Looper principal.
      */
     public Executor mainThread() {
         return mainThread;
     }
 
     /**
-     * Clase interna privada para ejecutar tareas en el hilo principal de la interfaz gráfica.
+     * Ejecutor que entrega cada tarea al hilo principal mediante un Handler.
      */
     private static class MainThreadExecutor implements Executor {
-        private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
+        private final Handler manejadorPrincipal = new Handler(Looper.getMainLooper());
 
         /**
-         * Ejecuta un comando en el hilo principal de la aplicación.
+         * Publica la tarea en la cola del hilo principal.
          *
-         * @param command Tarea Runnable a ejecutar en el hilo principal.
-         * @throws NullPointerException Si el comando recibido es nulo.
+         * @param comando Tarea a ejecutar en el hilo principal.
          */
         @Override
-        public void execute(Runnable command) {
-            if (command == null) {
-                throw new NullPointerException("El comando Runnable no puede ser nulo.");
-            }
-            mainThreadHandler.post(command);
+        public void execute(@NonNull Runnable comando) {
+            manejadorPrincipal.post(comando);
         }
     }
 }
