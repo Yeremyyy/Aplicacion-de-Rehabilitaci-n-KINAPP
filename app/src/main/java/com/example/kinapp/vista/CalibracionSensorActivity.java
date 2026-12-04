@@ -1,7 +1,6 @@
 package com.example.kinapp.vista;
 
 import android.content.Intent;
-import android.graphics.Color;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -13,12 +12,13 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.example.kinapp.R;
 
 /**
  * Pantalla de calibración previa a la rutina. Usa el acelerómetro del dispositivo para verificar
- * que el teléfono esté en posición vertical y, cuando lo está, abre {@CamaraGuiadaActivity}.
+ * que el teléfono esté en posición vertical y, cuando lo está, abre {@link CamaraGuiadaActivity}.
  */
 public class CalibracionSensorActivity extends AppCompatActivity implements SensorEventListener {
 
@@ -26,6 +26,7 @@ public class CalibracionSensorActivity extends AppCompatActivity implements Sens
     private Sensor acelerometro;
     private TextView txtEstadoSensor;
     private ImageView btnVolver;
+    private ImageView imgTelefono;
     private boolean calibrado = false;
     private final Handler manejador = new Handler(Looper.getMainLooper());
 
@@ -42,10 +43,16 @@ public class CalibracionSensorActivity extends AppCompatActivity implements Sens
 
         txtEstadoSensor = findViewById(R.id.txt_estado_sensor);
         btnVolver = findViewById(R.id.btn_volver_calibracion);
+        imgTelefono = findViewById(R.id.img_telefono);
 
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
         if (sensorManager != null) {
             acelerometro = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        }
+        if (acelerometro == null) {
+            calibrado = true;
+            txtEstadoSensor.setText("Este dispositivo no tiene acelerómetro. Continuamos sin calibrar...");
+            manejador.postDelayed(this::abrirCamaraGuiada, 2500);
         }
 
         btnVolver.setOnClickListener(new View.OnClickListener() {
@@ -93,18 +100,11 @@ public class CalibracionSensorActivity extends AppCompatActivity implements Sens
         if (y > 8.5f && y < 10.5f) {
             calibrado = true;
             txtEstadoSensor.setText("¡Posición perfecta! Preparando cámara...");
-            txtEstadoSensor.setTextColor(Color.parseColor("#4CAF50"));
+            txtEstadoSensor.setTextColor(ContextCompat.getColor(this, R.color.kin_exito));
+            Animaciones.pulso(imgTelefono);
             sensorManager.unregisterListener(this);
 
-            manejador.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    Intent intent = new Intent(CalibracionSensorActivity.this, CamaraGuiadaActivity.class);
-                    intent.putExtras(getIntent());
-                    startActivity(intent);
-                    finish();
-                }
-            }, 2000);
+            manejador.postDelayed(this::abrirCamaraGuiada, 2000);
         }
     }
 
@@ -125,6 +125,17 @@ public class CalibracionSensorActivity extends AppCompatActivity implements Sens
     protected void onDestroy() {
         super.onDestroy();
         manejador.removeCallbacksAndMessages(null);
+    }
+
+    /**
+     * Abre la cámara guiada conservando los datos de la rutina (meta e identificador) recibidos
+     * por esta pantalla, y cierra la calibración para que no quede en la pila de navegación.
+     */
+    private void abrirCamaraGuiada() {
+        Intent intent = new Intent(CalibracionSensorActivity.this, CamaraGuiadaActivity.class);
+        intent.putExtras(getIntent());
+        startActivity(intent);
+        finish();
     }
 }
 
