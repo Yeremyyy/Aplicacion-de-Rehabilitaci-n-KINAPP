@@ -55,10 +55,13 @@ public class UsuarioController {
      * @param fechaNac   Fecha de nacimiento en formato de texto.
      * @param ubicacion  Ciudad detectada mediante GPS y Geocoder.
      * @param rol        Rol elegido: {@link Usuario#ROL_PACIENTE} o {@link Usuario#ROL_ESPECIALISTA}.
+     * @param datosProfesionales Datos adicionales del especialista (rut, registroSis, institucion);
+     *                          null cuando el rol es paciente.
      * @param callback   Callback que informa el resultado y un mensaje de error cuando falla.
      */
     public static void registrarUsuario(String correo, String contrasena, String nombre,
                                         String fechaNac, String ubicacion, String rol,
+                                        Map<String, String> datosProfesionales,
                                         OnAuthCallback callback) {
         FirebaseAuth.getInstance()
                 .createUserWithEmailAndPassword(correo, contrasena)
@@ -77,6 +80,9 @@ public class UsuarioController {
                     datos.put("telefono", "");
                     datos.put("ubicacion", ubicacion);
                     datos.put("creadoEn", ServerValue.TIMESTAMP);
+                    if (datosProfesionales != null) {
+                        datos.putAll(datosProfesionales);
+                    }
 
                     Map<String, Object> actualizaciones = new HashMap<>();
                     actualizaciones.put("usuarios/" + firebaseUser.getUid(), datos);
@@ -89,6 +95,7 @@ public class UsuarioController {
                             .addOnSuccessListener(sinUso -> {
                                 usuarioActual = new Usuario(firebaseUser.getUid(), correo, nombre,
                                         fechaNac, "", rol, null);
+                                referenciaUsuario(firebaseUser.getUid()).keepSynced(true);
                                 callback.onResultado(true, null);
                             })
                             .addOnFailureListener(error -> {
@@ -194,6 +201,9 @@ public class UsuarioController {
      * Cierra la sesión en Firebase Authentication y elimina el usuario en memoria.
      */
     public static void cerrarSesion() {
+        if (usuarioActual != null) {
+            referenciaUsuario(usuarioActual.getUid()).keepSynced(false);
+        }
         FirebaseAuth.getInstance().signOut();
         usuarioActual = null;
     }
@@ -221,6 +231,7 @@ public class UsuarioController {
             return;
         }
 
+        referenciaUsuario(firebaseUser.getUid()).keepSynced(true);
         referenciaUsuario(firebaseUser.getUid())
                 .get()
                 .addOnSuccessListener(snapshot -> {
@@ -320,5 +331,15 @@ public class UsuarioController {
         usuarioActual = new Usuario(usuarioActual.getUid(), usuarioActual.getCorreo(),
                 usuarioActual.getNombre(), usuarioActual.getFechaNac(), usuarioActual.getTelefono(),
                 usuarioActual.getRol(), especialistaId);
+    }
+
+    /**
+     * Indica si Firebase conserva una sesión iniciada en el dispositivo, sin consultar la red.
+     * Permite decidir si vale la pena mostrar la pantalla de carga mientras se restaura la sesión.
+     *
+     * @return true si hay una cuenta autenticada guardada localmente.
+     */
+    public static boolean haySesionGuardada() {
+        return FirebaseAuth.getInstance().getCurrentUser() != null;
     }
 }
