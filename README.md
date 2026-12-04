@@ -35,19 +35,23 @@
 ### Funcionalidades implementadas
 
 - **Autenticación con Firebase Authentication**: registro e inicio de sesión con correo y contraseña, sesión persistente y cambio de contraseña con reautenticación.
-- **Perfil y rol en Firebase Realtime Database**: cada usuario es paciente o especialista y su perfil se guarda en la nube.
+- **Perfil y rol en Firebase Realtime Database**: cada usuario es paciente o especialista y su perfil se guarda en la nube. Al registrarse como especialista se piden además **RUT** (validado con el dígito verificador, módulo 11), **N.º de registro SIS** e **institución**.
+- **Funcionamiento sin conexión**: la persistencia en disco de Realtime Database está activa (`KinappApplication`), por lo que los datos ya consultados siguen disponibles y las escrituras pendientes se envían al recuperar la red.
 - **Geolocalización por hardware** (GPS / red + `Geocoder`) para obtener la ciudad al registrarse.
 - **Calibración con acelerómetro**: verifica que el teléfono esté en posición vertical antes de comenzar.
 - **Rutina guiada de sentadillas**: CameraX + Google ML Kit Pose Detection, conteo automático, esqueleto 2D superpuesto y feedback por voz (TextToSpeech). La meta de repeticiones es configurable (12 por defecto).
 - **Rutina asignada en tiempo real**: el Panel escucha con un `ValueEventListener` la rutina pendiente del paciente y la cámara usa sus repeticiones.
+- **Pantalla de rutinas**: historial de todas las rutinas asignadas (pendientes y completadas), actualizado en tiempo real; al tocar una pendiente se inicia la calibración y la sesión.
 - **Resumen con métricas reales**: tiempo, repeticiones y correcciones de profundidad de la sesión.
 - **Historial local con CRUD completo en SQLite** ("Mis sesiones"): guardar, listar, valorar con estrellas y eliminar sesiones.
 - **Sincronización con la nube**: cada sesión se guarda también en Realtime Database con clave `push().getKey()`.
-- **Progreso**: sesiones totales, días con actividad (racha) y adherencia mensual.
+- **Progreso**: sesiones totales, racha de días consecutivos, adherencia mensual, calendario real del mes y barra de avance hacia la siguiente meta de repeticiones.
 - **Vínculo con el especialista**: el paciente elige a su especialista desde el Perfil.
 - **Panel del especialista**: lista en tiempo real de los pacientes vinculados, detalle con adherencia y rutina pendiente, y asignación de rutinas de sentadillas con la cantidad de repeticiones que el especialista elija.
 - **Chat paciente-especialista en tiempo real** (`ChildEventListener`): cada pareja paciente-especialista tiene su propia conversación; al cambiar de especialista se abre un chat distinto y los historiales no se mezclan.
 - **Perfil**: edición de teléfono, notificación local de recordatorio (prueba) y cierre de sesión.
+- **Experiencia de uso**: pantalla de carga al restaurar la sesión, indicador de progreso en operaciones de red, animaciones breves (que respetan la escala de animación del sistema), navegación inferior unificada y tema azul con modo claro y oscuro.
+- **Accesibilidad**: descripciones de contenido para lectores de pantalla, íconos decorativos marcados como ignorables, áreas táctiles de 48 dp y etiquetas asociadas a sus campos.
 
 ### Alcance y próximas etapas
 
@@ -62,7 +66,8 @@ La capa de datos del especialista (directorio, vínculo con pacientes, lista rea
                │  eventos del usuario / callbacks
                ▼
 [ Controlador (UsuarioController, RutinaController, EspecialistaController,
-               ChatController, SesionController, ProgresoController, SentadillaAnalizador, AppExecutors) ]
+               ChatController, SesionController, ProgresoController, SentadillaAnalizador,
+               ValidacionUtil, AppExecutors) ]
                │                                   │
                ▼ consultas parametrizadas          ▼ listeners y escrituras
         [ SQLite (DatabaseHelper) ]        [ Firebase Auth + Realtime Database ]
@@ -71,8 +76,9 @@ La capa de datos del especialista (directorio, vínculo con pacientes, lista rea
 | Capa | Paquete | Responsabilidad |
 |---|---|---|
 | Modelo | `modelo/` | Entidades (`Usuario`, `RutinaAsignada`, `Sesion`, `UsuarioResumen`, `Rutina`, `Mensaje`) y clases contrato (`UsuarioContract`, `RutinaContract`). |
-| Vista | `vista/` | Activities, layouts XML, `PoseOverlayView` y adaptadores. `ActividadAutenticada` es la clase base de las pantallas que exigen sesión y restaura al usuario si Android recrea el proceso. |
-| Controlador | `controlador/` | Lógica de negocio y acceso a datos: `UsuarioController` (Firebase Auth y perfil), `RutinaController` (rutina asignada y sesiones en la nube), `EspecialistaController` (vínculo y pacientes), `ChatController` (salas de chat por pareja paciente-especialista), `SesionController` (CRUD en SQLite), `ProgresoController` (estadísticas), `DatabaseHelper`, `SentadillaAnalizador` y `AppExecutors`. |
+| Vista | `vista/` | Activities, layouts XML, `PoseOverlayView` y adaptadores. `ActividadAutenticada` es la clase base de las pantallas que exigen sesión y restaura al usuario si Android recrea el proceso. Utilidades de interfaz: `NavegacionInferior` (barra inferior y pila de pantallas), `PantallaCarga`, `IndicadorCarga`, `Animaciones` y `ColoresTema`. |
+| Controlador | `controlador/` | Lógica de negocio y acceso a datos: `UsuarioController` (Firebase Auth y perfil), `RutinaController` (rutina asignada y sesiones en la nube), `EspecialistaController` (vínculo y pacientes), `ChatController` (salas de chat por pareja paciente-especialista), `SesionController` (CRUD en SQLite), `ProgresoController` (estadísticas), `ValidacionUtil` (RUT chileno), `DatabaseHelper`, `SentadillaAnalizador` y `AppExecutors`. |
+| Aplicación | raíz del paquete | `KinappApplication` se ejecuta antes que cualquier Activity y activa la persistencia en disco de Firebase Realtime Database. |
 
 ---
 
@@ -100,14 +106,15 @@ La capa de datos del especialista (directorio, vínculo con pacientes, lista rea
 
 ## 4. Concurrencia
 
-`AppExecutors` (patrón **Singleton**) evita bloquear el hilo principal:
+`AppExecutors` (patrón **Singleton**) evita bloquear el hilo principal y reúne tres ejecutores:
 
 | Ejecutor | Descripción |
 |---|---|
 | `diskIO()` | Un único hilo en segundo plano para todas las consultas y escrituras SQLite. Serializar el acceso evita condiciones de carrera al crear o migrar la base de datos. |
+| `networkIO()` | Grupo de 3 hilos para operaciones bloqueantes que no son de base de datos, como la geocodificación (`Geocoder`) del registro. |
 | `mainThread()` | Entrega los resultados al hilo de interfaz (`Looper.getMainLooper()`) mediante callbacks. |
 
-Las operaciones de Firebase (`Task`, `ValueEventListener`) son asíncronas y entregan sus resultados en el hilo principal. Los escuchadores en tiempo real se registran en `onStart` y se liberan en `onStop` para evitar fugas.
+El análisis de fotogramas de la cámara corre en su propio hilo (`cameraExecutor`). Las operaciones de Firebase (`Task`, `ValueEventListener`) son asíncronas y entregan sus resultados en el hilo principal. Los escuchadores en tiempo real se registran en `onStart` y se liberan en `onStop` para evitar fugas.
 
 ---
 
@@ -117,19 +124,20 @@ Las operaciones de Firebase (`Task`, `ValueEventListener`) son asíncronas y ent
 |---|---|
 | **Consultas parametrizadas** | Todas las operaciones SQLite usan `selectionArgs`, `?` y `ContentValues`; los nombres de tablas y columnas provienen de las clases contrato. |
 | **Autenticación gestionada** | Firebase Authentication almacena y verifica las credenciales en el servidor; la app nunca guarda contraseñas. El cambio de contraseña exige reautenticación con la actual. |
-| **Reglas de Realtime Database** | Versionadas en `database.rules.json`. Acceso denegado por defecto; cada paciente accede solo a sus datos; el especialista solo a los de sus pacientes vinculados; el rol no puede modificarse después del registro; cada sala de chat solo admite al paciente y a su especialista vinculado y los mensajes son inmutables; todos los campos tienen validación de tipo y longitud. |
+| **Reglas de Realtime Database** | Versionadas en `database.rules.json`. Acceso denegado por defecto; cada paciente accede solo a sus datos; el especialista solo a los de sus pacientes vinculados; el rol no puede modificarse después del registro; los datos profesionales del especialista (RUT, registro SIS, institución) se validan en formato y largo; solo el especialista asignado crea rutinas y el paciente solo puede pasar una rutina de pendiente a completada; cada sala de chat solo admite al paciente y a su especialista vinculado y los mensajes son inmutables; todos los campos tienen validación de tipo y longitud. |
 | **`FLAG_SECURE`** | Activo en `LoginActivity`, `RegistroActivity`, `PerfilActivity`, `CamaraGuiadaActivity`, `ResumenRutinaActivity`, `SesionesActivity`, `ChatActivity`, `EspecialistaActivity` y `DetallePacienteActivity`: bloquea capturas y grabaciones de pantalla. |
 | **Componentes privados** | Todas las Activities tienen `android:exported="false"`, excepto `LoginActivity` (launcher). |
 | **Respaldo desactivado** | `android:allowBackup="false"`: la base de datos local no se incluye en copias de seguridad. |
-| **Permisos mínimos** | Solo cámara, ubicación (fina y aproximada) y notificaciones, todos usados por la app. |
+| **Permisos mínimos** | Cámara, ubicación (fina y aproximada), notificaciones, e internet y estado de red para Firebase; todos usados por la app. |
+| **Validación de datos** | El RUT del especialista se valida con su dígito verificador (módulo 11, `ValidacionUtil`) antes de registrarlo. |
 | **Privacidad de imágenes** | Los frames de la cámara se procesan en memoria y se descartan. La app no guarda ni comparte fotos ni archivos. |
 | **Sesión** | La conserva Firebase Authentication; al cerrar sesión se invalida y se elimina el usuario en memoria. |
 
 ### Limitaciones conocidas y mejoras previstas
 
-- El rol (paciente o especialista) se declara al registrarse; en producción se verificaría con credenciales profesionales y *custom claims*.
+- El rol (paciente o especialista) y los datos profesionales se declaran al registrarse: se valida el formato y el dígito verificador del RUT, pero no se contrastan con el registro oficial. En producción se verificarían con credenciales profesionales y *custom claims*.
 - La base de datos SQLite local no está cifrada.
-- Validaciones de formulario más estrictas y foto de perfil con `FileProvider`.
+- Foto de perfil con `FileProvider` y Firebase Storage.
 
 ---
 
@@ -142,7 +150,7 @@ KinApp usa **dos almacenes con funciones distintas**:
 | **SQLite** (local) | Historial de sesiones del paciente con CRUD completo | Funciona sin conexión, es inmediato y mantiene los datos de salud en el dispositivo. |
 | **Firebase Authentication + Realtime Database** (nube) | Cuenta, perfil y rol, vínculo con el especialista, rutinas asignadas, sesiones sincronizadas | Permite que el especialista vea y asigne rutinas en tiempo real y que la sesión persista entre dispositivos. |
 
-### SQLite: tabla `historial_rutinas` (`DatabaseHelper`, versión 4)
+### SQLite: tabla `historial_rutinas` (`DatabaseHelper`, versión 5)
 
 ```mermaid
 erDiagram
@@ -164,7 +172,7 @@ erDiagram
 | Actualizar | `actualizarValoracion` | Mis sesiones: estrellas |
 | Eliminar | `eliminarSesion` | Mis sesiones: papelera |
 
-> La tabla `usuarios` de SQLite quedó sin uso al migrar la autenticación a Firebase; la identidad y el perfil viven ahora en la nube.
+> La tabla `usuarios` de SQLite quedó sin uso al migrar la autenticación a Firebase; la migración a la versión 5 (`onUpgrade`) la elimina. La identidad y el perfil viven ahora en la nube.
 
 ### Realtime Database: modelo de datos
 
@@ -185,6 +193,9 @@ erDiagram
         string telefono
         string ubicacion
         string especialistaId FK
+        string rut "solo especialistas"
+        string registroSis "solo especialistas"
+        string institucion "solo especialistas"
     }
     ESPECIALISTAS {
         string uid PK
@@ -234,37 +245,41 @@ chats/{pacUid}/{espUid}/mensajes/{mensajeId}     mensajes del chat (una sala por
 ### Autenticación
 
 - **Inicio de sesión** (`LoginActivity`): si Firebase conserva una sesión, entra directo al panel; si no, se ingresan correo y contraseña.
-- **Registro** (`RegistroActivity`): nombre, fecha de nacimiento (calendario nativo), correo, contraseña (mínimo 6 caracteres), rol (paciente o especialista) y ubicación opcional con el botón de GPS.
+- **Registro** (`RegistroActivity`): nombre, fecha de nacimiento (calendario nativo), correo, contraseña (mínimo 6 caracteres), rol (paciente o especialista) y ubicación opcional con el botón de GPS. Si el rol es especialista, además se piden RUT (validado), N.º de registro SIS e institución.
 
-| Inicio de sesión | Registro |
-|---|---|
-| ![Inicio de sesión](app/src/main/assets/capturas/login.png) | ![Registro](app/src/main/assets/capturas/registro.png) |
+| Inicio de sesión | Registro (paciente) | Registro (especialista) |
+|---|---|---|
+| ![Inicio de sesión](app/src/main/assets/capturas/Login.jpg) | ![Registro (paciente)](app/src/main/assets/capturas/registro_paciente.jpg) | ![Registro (especialista)](app/src/main/assets/capturas/registro_especialista.jpg) |
 
 ### Rutina de sentadillas
 
-1. En el **Panel** (`PanelActivity`), pulsar el inicio de la rutina. Si el especialista asignó una, se muestra su meta de repeticiones en tiempo real.
+1. En el **Panel** (`PanelActivity`) o en la pestaña **Rutinas** (`RutinasActivity`), iniciar la rutina. Si el especialista asignó una, se muestra su meta de repeticiones en tiempo real; en Rutinas también se ve el historial de rutinas pendientes y completadas.
 2. **Calibración**: sostener el teléfono vertical hasta que se confirme.
 3. **Cámara guiada**: tras la cuenta regresiva, hacer las sentadillas de lado a la cámara. La app cuenta y corrige por voz.
 4. **Resumen** (`ResumenRutinaActivity`): revisar tiempo, repeticiones y precisión, y pulsar **Finalizar y guardar**. La sesión se guarda en SQLite y se sincroniza con Firebase.
 
-| Panel | Calibración | Cámara guiada | Resumen |
-|---|---|---|---|
-| ![Panel](app/src/main/assets/capturas/panel.png) | ![Calibración](app/src/main/assets/capturas/calibracion.png) | ![Cámara](app/src/main/assets/capturas/camara.png) | ![Resumen](app/src/main/assets/capturas/resumen.jpeg) |
+| Panel | Rutinas | Rutina completada |
+|---|---|---|
+| ![Panel](app/src/main/assets/capturas/panel_paciente.jpg) | ![Rutinas](app/src/main/assets/capturas/mis_rutinas.jpg) | ![Rutina completada](app/src/main/assets/capturas/foto_exito.jpg) |
 
 ### Historial, progreso y perfil
 
 - **Mis sesiones** (`SesionesActivity`): lista del historial local, valoración con estrellas y eliminación de sesiones.
-- **Progreso** (`ProgresoActivity`): sesiones totales, racha (días distintos con al menos una rutina) y adherencia mensual (días con rutina respecto a los días del mes, con tope del 100 %).
+- **Progreso** (`ProgresoActivity`): sesiones totales, racha de días consecutivos con al menos una sesión (vigente si entrenó hoy o ayer), adherencia mensual (días con rutina respecto a los días transcurridos del mes, con tope del 100 %), calendario del mes y barra de avance hacia la siguiente meta (próximo múltiplo de 50 repeticiones).
 - **Perfil** (`PerfilActivity`): actualizar teléfono, cambiar contraseña, elegir o cambiar de especialista, activar o silenciar notificaciones y cerrar sesión.
 
-| Progreso | Perfil |
-|---|---|
-| ![Progreso](app/src/main/assets/capturas/progreso.jpeg) | ![Perfil](app/src/main/assets/capturas/perfil.png) |
+| Mis sesiones | Progreso | Perfil | Política de privacidad |
+|---|---|---|---|
+| ![Mis sesiones](app/src/main/assets/capturas/sesiones_paciente.jpg) | ![Progreso](app/src/main/assets/capturas/progreso_paciente.jpg) | ![Perfil](app/src/main/assets/capturas/perfil_paciente.jpg) | ![Política de privacidad](app/src/main/assets/capturas/politica_privacidad.jpg) |
 
 ### Chat y panel del especialista
 
 - **Paciente**: en el Panel, la opción **Mensajes** abre el chat con su especialista (`ChatActivity`). Si aún no eligió uno, la app lo invita a hacerlo desde el Perfil. Cada especialista tiene su propia conversación: al cambiar de especialista el chat parte vacío y, al volver al anterior, reaparece su historial.
 - **Especialista** (`EspecialistaActivity`): lista en tiempo real de los pacientes que lo eligieron. Al abrir un paciente (`DetallePacienteActivity`) ve su adherencia y su rutina pendiente, puede asignarle una rutina de sentadillas con las repeticiones que decida y abrir el chat con él.
+
+| Panel del especialista | Asignar rutina | Chat (vista del paciente) | Chat (vista del especialista) |
+|---|---|---|---|
+| ![Panel del especialista](app/src/main/assets/capturas/panel_especialista.jpg) | ![Asignar rutina](app/src/main/assets/capturas/asign_rutina.jpg) | ![Chat (vista del paciente)](app/src/main/assets/capturas/chat_vista_pacient.jpg) | ![Chat (vista del especialista)](app/src/main/assets/capturas/chat_vstesp.jpg) |
 
 ---
 
@@ -308,10 +323,10 @@ La documentación JavaDoc (`@param`, `@return`, `@throws`) está integrada en el
 | IDE / build | Android Studio, Gradle (Kotlin DSL) |
 | SDK | `minSdk` 29 · `targetSdk` y `compileSdk` 37 |
 | Persistencia local | SQLite nativo con clases contrato |
-| Nube | Firebase BoM 35.1.0: Authentication y Realtime Database (plan gratuito) |
+| Nube | Firebase BoM 35.1.0: Authentication y Realtime Database (plan gratuito), con persistencia en disco habilitada |
 | Cámara | CameraX 1.3.0 (`core`, `camera2`, `lifecycle`, `view`) |
 | Visión artificial | Google ML Kit Pose Detection 17.0.0 (modelo `accurate`) |
-| Interfaz | Material Components, ConstraintLayout, RecyclerView, `BottomNavigationView` |
+| Interfaz | Material 3 (paleta azul, modo claro y oscuro), ConstraintLayout, RecyclerView, `BottomNavigationView` |
 | Control de versiones | Git y GitHub |
 
 ---
