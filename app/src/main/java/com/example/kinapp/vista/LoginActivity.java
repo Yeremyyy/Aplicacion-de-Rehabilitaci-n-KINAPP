@@ -23,6 +23,8 @@ public class LoginActivity extends AppCompatActivity {
     private EditText etContrasena;
     private Button btnIniciarSesion;
     private Button btnCrearCuenta;
+    private IndicadorCarga indicador;
+    private PantallaCarga pantallaCarga;
 
     /**
      *Inicializa la interfaz y comprueba si Firebase
@@ -36,14 +38,21 @@ public class LoginActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
 
-        UsuarioController.restaurarSesion(exito -> {
-            if (exito) {
-                irAlInicio();
-            } else {
-                setContentView(R.layout.activity_login);
-                inicializarVistas();
-            }
-        });
+        setContentView(R.layout.activity_login);
+        inicializarVistas();
+        indicador = new IndicadorCarga(this);
+
+        if (UsuarioController.haySesionGuardada()) {
+            pantallaCarga = new PantallaCarga(this);
+            pantallaCarga.mostrar();
+            UsuarioController.restaurarSesion(exito -> {
+                if (exito) {
+                    irAlInicio();
+                } else {
+                    pantallaCarga.ocultar();
+                }
+            });
+        }
     }
 
     /**
@@ -75,7 +84,9 @@ public class LoginActivity extends AppCompatActivity {
                 }
 
                 btnIniciarSesion.setEnabled(false);
+                indicador.mostrar();
                 UsuarioController.validarLogin(correo, pass, (exito, mensaje) -> {
+                    indicador.ocultar();
                     if (exito) {
                         Toast.makeText(LoginActivity.this, "¡Bienvenido!", Toast.LENGTH_SHORT).show();
                         irAlInicio();
@@ -97,6 +108,7 @@ public class LoginActivity extends AppCompatActivity {
         Class<?> destino = usuario != null && usuario.esEspecialista()
                 ? EspecialistaActivity.class : PanelActivity.class;
         startActivity(new Intent(LoginActivity.this, destino));
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
         finish();
     }
 }
