@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -27,6 +26,7 @@ public class EspecialistaActivity extends ActividadAutenticada implements Pacien
     private PacienteAdapter adaptador;
     private TextView txtVacio;
     private ValueEventListener oyentePacientes;
+    private IndicadorCarga indicador;
 
     /**
      * Inicializa la lista de pacientes, el saludo y el botón de cierre de sesión. Si el usuario
@@ -50,6 +50,7 @@ public class EspecialistaActivity extends ActividadAutenticada implements Pacien
 
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_especialista);
+        indicador = new IndicadorCarga(this);
 
         txtVacio = findViewById(R.id.txt_pacientes_vacio);
         TextView txtNombre = findViewById(R.id.txt_nombre_especialista);
@@ -73,7 +74,9 @@ public class EspecialistaActivity extends ActividadAutenticada implements Pacien
         if (adaptador == null || usuario == null) {
             return;
         }
+        indicador.mostrar();
         oyentePacientes = EspecialistaController.escucharPacientes(usuario.getUid(), lista -> {
+            indicador.ocultar();
             adaptador.setPacientes(lista);
             txtVacio.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
         });
