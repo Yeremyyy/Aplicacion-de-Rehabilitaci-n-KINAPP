@@ -20,4 +20,5 @@
     <color name="kin_contenedor_oscuro">#0040C1</color>
     <color name="kin_superficie_oscura">#12141B</color>
     <color name="kin_variante_oscura">#2B3040</color>
+    <color name="kin_exito">#2E7D32</color>
 </resources>
