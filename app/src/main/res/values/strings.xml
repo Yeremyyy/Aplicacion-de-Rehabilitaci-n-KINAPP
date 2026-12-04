@@ -7,7 +7,7 @@
 
     <!-- Login -->
     <string name="titulo_login"> KINAPP</string>
-    <string name="subtitulo_login">Tu kinesiologo digital</string>
+    <string name="subtitulo_login">Tu kinesiólogo digital</string>
     <string name="btn_paciente">Paciente</string>
     <string name="btn_especialista">Especialista</string>
 
