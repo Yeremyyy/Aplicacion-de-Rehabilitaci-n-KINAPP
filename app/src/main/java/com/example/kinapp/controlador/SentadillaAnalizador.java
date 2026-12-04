@@ -6,7 +6,6 @@ import androidx.annotation.NonNull;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
 
-import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.pose.Pose;
 import com.google.mlkit.vision.pose.PoseDetection;
@@ -15,7 +14,7 @@ import com.google.mlkit.vision.pose.PoseLandmark;
 import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions;
 
 /**
- * Aqui esta el motor de Inteligencia Artificial y Visión Computacional para la aplicación.
+ * Motor de visión computacional de la aplicación, basado en la detección de pose de ML Kit.
  * Implementa ImageAnalysis.Analyzer (CameraX) para procesar fotogramas en tiempo real.
  * Utiliza Google ML Kit Pose Detection para aislar el esqueleto del paciente, calcular
  * ángulos articulares y proveer feedback de voz si la técnica biomecánica es incorrecta.
@@ -70,14 +69,14 @@ public class SentadillaAnalizador implements ImageAnalysis.Analyzer {
 
     /**
      * Libera el bloqueo de análisis de postura. Permite que el analizador comience a procesar
-     * fotogramas solo después de que termine la cuenta regresiva propuesta de 10sg aprox.
+     * fotogramas solo después de que termine la cuenta regresiva propuesta de 10 segundos aproximadamente.
      */
     public void iniciarRutina() {
         this.rutinaIniciada = true;
     }
 
     /**
-     * Es un metodo central del motor ImageAnalysis. Recibe un flujo continuo de fotogramas llamado Frames
+     * Método central del motor ImageAnalysis. Recibe un flujo continuo de fotogramas llamado Frames
      * directamente desde el hardware de la cámara, los convierte a InputImage y los envía
      * al modelo de ML Kit para detectar la postura humana.
      *
@@ -110,7 +109,7 @@ public class SentadillaAnalizador implements ImageAnalysis.Analyzer {
     /**
      * Es el núcleo del algoritmo biomecánico. Extrae las coordenadas espaciales (X, Y) de cadera, rodilla y tobillo
      * de la pierna con mejor detección.
-     * Implementa un filtro de seguridad (Likelihood > 0.6f) para ignorar detecciones con baja confiabilidad, basicamente es la probabilidad de confianza,
+     * Implementa un filtro de seguridad (probabilidad de presencia en cuadro superior a 0.6) que ignora detecciones poco confiables,
      * evitando falsos positivos por mala iluminación u oclusión.
      * Además, aplica temporizadores de estabilización para evitar bombardear al usuario con feedback de voz repetitivo.
      *
