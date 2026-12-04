@@ -1,6 +1,8 @@
 package com.example.kinapp.vista;
 
 import android.content.Intent;
+import android.graphics.drawable.Animatable;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -8,13 +10,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.kinapp.R;
-import com.example.kinapp.controlador.ProgresoController;
 import java.util.Locale;
 import android.view.WindowManager;
 import com.example.kinapp.controlador.RutinaController;
@@ -22,6 +24,7 @@ import com.example.kinapp.controlador.SesionController;
 import com.example.kinapp.controlador.UsuarioController;
 import com.example.kinapp.modelo.RutinaAsignada;
 import com.example.kinapp.modelo.Usuario;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /**
  * Actividad encargada de mostrar el resumen analítico y las métricas de la rutina finalizada.
@@ -30,12 +33,25 @@ import com.example.kinapp.modelo.Usuario;
  */
 public class ResumenRutinaActivity extends AppCompatActivity {
 
+    /** Clave del extra con la duración de la rutina, en segundos. */
+    public static final String EXTRA_DURACION = "duracion_seg";
+
+    /** Clave del extra con las repeticiones completadas. */
+    public static final String EXTRA_REPETICIONES = "repeticiones";
+
+    /** Clave del extra con la cantidad de correcciones de postura emitidas. */
+    public static final String EXTRA_CORRECCIONES = "correcciones";
+
     private ImageView btnCerrar;
     private Button btnFinalizarGuardar;
     private TextView txtTiempo;
     private TextView txtEjercicios;
     private TextView txtPrecision;
     private TextView txtReporte;
+    private TextView txtTitulo;
+    private TextView txtSubtitulo;
+    private ImageView imgExito;
+    private IndicadorCarga indicador;
 
     /**
      * Inicializa los componentes visuales, aplica insets de sistema y configura
@@ -63,10 +79,14 @@ public class ResumenRutinaActivity extends AppCompatActivity {
         txtEjercicios = findViewById(R.id.txt_resumen_ejercicios);
         txtPrecision = findViewById(R.id.txt_resumen_precision);
         txtReporte = findViewById(R.id.txt_reporte_ia);
+        txtTitulo = findViewById(R.id.txt_resumen_titulo);
+        txtSubtitulo = findViewById(R.id.txt_resumen_subtitulo);
+        imgExito = findViewById(R.id.img_exito);
+        indicador = new IndicadorCarga(this);
 
-        long duracionSeg = getIntent().getLongExtra("duracion_seg", 0);
-        int repeticiones = getIntent().getIntExtra("repeticiones", 0);
-        int correcciones = getIntent().getIntExtra("correcciones", 0);
+        long duracionSeg = getIntent().getLongExtra(EXTRA_DURACION, 0);
+        int repeticiones = getIntent().getIntExtra(EXTRA_REPETICIONES, 0);
+        int correcciones = getIntent().getIntExtra(EXTRA_CORRECCIONES, 0);
         int meta = getIntent().getIntExtra(RutinaAsignada.EXTRA_META, RutinaAsignada.REPETICIONES_POR_DEFECTO);
         String rutinaId = getIntent().getStringExtra(RutinaAsignada.EXTRA_RUTINA_ID);
         int precision = Math.max(0, 100 - correcciones * 10);
@@ -79,12 +99,28 @@ public class ResumenRutinaActivity extends AppCompatActivity {
                 : "Completaste las " + meta + " sentadillas. El sistema te pidió bajar más la cadera "
                 + correcciones + (correcciones == 1 ? " vez" : " veces")
                 + ". Intenta flexionar más las rodillas en la próxima rutina.");
+        txtTitulo.setText(correcciones == 0 ? "¡Excelente trabajo!" : "¡Rutina completada!");
+        txtSubtitulo.setText("Hiciste " + repeticiones + " de " + meta
+                + " sentadillas. Guarda la sesión para sumarla a tu progreso.");
 
-        btnCerrar.setOnClickListener(v -> finish());
+        Drawable icono = imgExito.getDrawable();
+        if (icono instanceof Animatable) {
+            ((Animatable) icono).start();
+        }
+
+        btnCerrar.setOnClickListener(v -> confirmarSalida());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                confirmarSalida();
+            }
+        });
 
         btnFinalizarGuardar.setOnClickListener(v -> {
             btnFinalizarGuardar.setEnabled(false);
+            indicador.mostrar();
             SesionController.guardarSesion(this, repeticiones, duracionSeg, guardado -> {
+                indicador.ocultar();
                 if (guardado) {
                     Usuario usuario = UsuarioController.getUsuarioActual();
                     if (usuario != null) {
@@ -105,5 +141,18 @@ public class ResumenRutinaActivity extends AppCompatActivity {
                 }
             });
         });
+    }
+
+    /**
+     * Pide confirmación antes de salir, porque la sesión solo se guarda al pulsar el botón
+     * principal; salir antes la descarta.
+     */
+    private void confirmarSalida() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("¿Salir sin guardar?")
+                .setMessage("Esta sesión no se sumará a tu historial ni a tu progreso.")
+                .setPositiveButton("Salir", (dialogo, cual) -> finish())
+                .setNegativeButton("Seguir aquí", null)
+                .show();
     }
 }
