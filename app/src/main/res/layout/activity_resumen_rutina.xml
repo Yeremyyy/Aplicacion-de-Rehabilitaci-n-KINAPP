@@ -46,11 +46,12 @@
             android:padding="24dp">
 
             <ImageView
+                android:id="@+id/img_exito"
                 android:importantForAccessibility="no"
                 android:layout_width="96dp"
                 android:layout_height="96dp"
                 android:layout_marginBottom="16dp"
-                android:src="@android:drawable/star_big_on" />
+                android:src="@drawable/avd_exito" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -58,6 +59,7 @@
                 android:layout_marginBottom="8dp"
                 android:textSize="24sp"
                 android:textStyle="bold"
+                android:id="@+id/txt_resumen_titulo"
                 tools:text="¡Excelente trabajo!" />
 
             <TextView
@@ -66,7 +68,8 @@
                 android:layout_marginBottom="32dp"
                 android:textAlignment="center"
                 android:textSize="16sp"
-                tools:text="Completaste tu rutina diaria y ganaste 1 día de racha." />
+                android:id="@+id/txt_resumen_subtitulo"
+                tools:text="Hiciste 12 de 12 sentadillas. Guarda la sesión para sumarla a tu progreso." />
 
             <LinearLayout
                 android:layout_width="match_parent"
