@@ -1,217 +1,250 @@
 package com.example.kinapp.controlador;
 
-import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
+import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
+import android.util.Log;
 
 import com.example.kinapp.modelo.RutinaContract.RutinaEntry;
 import com.example.kinapp.modelo.Usuario;
 
 import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.util.Calendar;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /**
- * Controlador encargado de gestionar las métricas, rachas y adherencia de los pacientes.
- * Centraliza las consultas de lectura y escritura hacia la tabla de historial de rutinas,
- * utilizando la clase RutinaContract para mantener el desacoplamiento de cadenas.
+ * Calcula las estadísticas de progreso del paciente a partir del historial guardado en SQLite.
+ * Todas las consultas usan argumentos parametrizados (selectionArgs) para prevenir inyección SQL
+ * y se ejecutan en un hilo secundario; los resultados se entregan en el hilo principal.
  */
 public class ProgresoController {
 
-    /**
-     * Interfaz de callback para retornar resultados booleanos de operaciones asíncronas.
-     */
-    public interface OnResultCallback {
-        void onResult(boolean success);
-    }
+    private static final String TAG = "ProgresoController";
+    private static final String FORMATO_FECHA = "yyyy-MM-dd";
+    private static final String FORMATO_MES = "yyyy-MM-";
+    private static final int PASO_META = 50;
+    private static final int LIMITE_DIAS_RACHA = 366;
 
     /**
-     * Interfaz de callback para retornar resultados numéricos de operaciones asíncronas.
+     * Callback que recibe un resultado numérico entero.
      */
     public interface OnIntCallback {
-        void onResult(int value);
+        /**
+         * Se invoca en el hilo principal con el valor calculado.
+         *
+         * @param valor Resultado de la consulta; cero si no hay datos.
+         */
+        void onResult(int valor);
     }
 
     /**
-     * Construye la tabla de historial de rutinas en caso de que no exista.
-     * Utiliza las constantes del contrato para armar la sentencia de forma segura.
-     *
-     * @param context Contexto de la aplicación para instanciar DatabaseHelper.
-     * @throws android.database.SQLException Si falla la ejecución de la sentencia SQL de creación.
+     * Callback que recibe un conjunto de fechas con formato yyyy-MM-dd.
      */
-    public static void inicializarTabla(Context context) {
-        DatabaseHelper dbHelper = new DatabaseHelper(context);
-        SQLiteDatabase db = dbHelper.getWritableDatabase();
-
-        String createTable = "CREATE TABLE IF NOT EXISTS " + RutinaEntry.TABLE_NAME + " (" +
-                RutinaEntry._ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                RutinaEntry.COLUMN_CORREO + " TEXT, " +
-                RutinaEntry.COLUMN_FECHA + " TEXT, " +
-                RutinaEntry.COLUMN_TIPO + " TEXT)";
-
-        db.execSQL(createTable);
-        db.close();
+    public interface OnFechasCallback {
+        /**
+         * Se invoca en el hilo principal con las fechas encontradas.
+         *
+         * @param fechas Fechas con al menos una sesión; vacío si no hay datos.
+         */
+        void onFechas(Set<String> fechas);
     }
 
     /**
-     * Registra una nueva sesión completada en la base de datos asociada al usuario actual en segundo plano.
-     * Captura la fecha exacta del sistema operativo al momento de finalizar el ejercicio.
+     * Consulta que se ejecuta en segundo plano sobre una base de datos abierta.
      *
-     * @param context    Contexto de la vista que invoca el guardado.
-     * @param tipoRutina Nombre o categoría de la rutina ejecutada.
-     * @param callback   Callback para retornar el resultado de la inserción en el hilo principal.
-     * @throws android.database.SQLException Si falla la inserción en SQLite.
+     * @param <T> Tipo del resultado de la consulta.
      */
-    public static void guardarRutinaCompletada(Context context, String tipoRutina, OnResultCallback callback) {
-        AppExecutors.getInstance().diskIO().execute(() -> {
-            inicializarTabla(context);
-            Usuario u = UsuarioController.getUsuarioActual();
-            if (u == null) {
-                AppExecutors.getInstance().mainThread().execute(() -> callback.onResult(false));
-                return;
-            }
-
-            DatabaseHelper dbHelper = new DatabaseHelper(context);
-            SQLiteDatabase db = dbHelper.getWritableDatabase();
-            String fechaHoy = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
-
-            ContentValues values = new ContentValues();
-            values.put(RutinaEntry.COLUMN_CORREO, u.getCorreo());
-            values.put(RutinaEntry.COLUMN_FECHA, fechaHoy);
-            values.put(RutinaEntry.COLUMN_TIPO, tipoRutina);
-
-            long result = db.insert(RutinaEntry.TABLE_NAME, null, values);
-            db.close();
-
-            boolean exito = (result != -1);
-            AppExecutors.getInstance().mainThread().execute(() -> callback.onResult(exito));
-        });
+    private interface Consulta<T> {
+        /**
+         * Ejecuta la consulta.
+         *
+         * @param db     Base de datos de solo lectura.
+         * @param correo Correo del paciente cuyas sesiones se consultan.
+         * @return Resultado calculado.
+         */
+        T ejecutar(SQLiteDatabase db, String correo);
     }
 
     /**
-     * Calcula la cantidad de días únicos en los que el usuario ha realizado al menos una rutina en segundo plano.
-     * Utiliza la cláusula SQL 'COUNT DISTINCT' sobre la columna fecha.
+     * Receptor del resultado de una consulta ya terminada.
      *
-     * @param context  Contexto de la aplicación.
-     * @param callback Callback para retornar el valor numérico de la racha en el hilo principal.
-     * @throws android.database.SQLException Si falla la consulta al cursor de SQLite.
+     * @param <T> Tipo del resultado entregado.
      */
-    public static void obtenerDiasDeRacha(Context context, OnIntCallback callback) {
-        AppExecutors.getInstance().diskIO().execute(() -> {
-            inicializarTabla(context);
-            Usuario u = UsuarioController.getUsuarioActual();
-            if (u == null) {
-                AppExecutors.getInstance().mainThread().execute(() -> callback.onResult(0));
-                return;
-            }
-
-            DatabaseHelper dbHelper = new DatabaseHelper(context);
-            SQLiteDatabase db = dbHelper.getReadableDatabase();
-
-            String query = "SELECT COUNT(DISTINCT " + RutinaEntry.COLUMN_FECHA + ") FROM " +
-                    RutinaEntry.TABLE_NAME + " WHERE " + RutinaEntry.COLUMN_CORREO + " = ?";
-
-            Cursor cursor = db.rawQuery(query, new String[]{u.getCorreo()});
-
-            int rachaCalculada = 0;
-            if (cursor.moveToFirst()) {
-                rachaCalculada = cursor.getInt(0);
-            }
-            cursor.close();
-            db.close();
-
-            final int rachaFinal = rachaCalculada;
-            AppExecutors.getInstance().mainThread().execute(() -> callback.onResult(rachaFinal));
-        });
+    private interface Entrega<T> {
+        /**
+         * Recibe el resultado en el hilo principal.
+         *
+         * @param valor Resultado de la consulta.
+         */
+        void entregar(T valor);
     }
 
     /**
-     * Obtiene el volumen total histórico de sesiones de kinesiología completadas por el paciente en segundo plano.
+     * Calcula la siguiente meta de repeticiones: el próximo múltiplo de 50 por encima del total.
+     * Así la barra de avance siempre tiene un objetivo cercano y se reinicia al superarlo.
      *
-     * @param context  Contexto de la aplicación.
-     * @param callback Callback para retornar el total de sesiones en el hilo principal.
-     * @throws android.database.SQLException Si falla la consulta al cursor de SQLite.
+     * @param repeticionesTotales Repeticiones acumuladas por el paciente.
+     * @return Meta de repeticiones que debe mostrar la barra de avance.
+     */
+    public static int calcularSiguienteMeta(int repeticionesTotales) {
+        return (repeticionesTotales / PASO_META + 1) * PASO_META;
+    }
+
+    /**
+     * Cuenta todas las sesiones guardadas del paciente.
+     *
+     * @param context  Contexto usado para abrir la base de datos.
+     * @param callback Recibe la cantidad de sesiones.
      */
     public static void obtenerSesionesTotales(Context context, OnIntCallback callback) {
-        AppExecutors.getInstance().diskIO().execute(() -> {
-            Usuario u = UsuarioController.getUsuarioActual();
-            if (u == null) {
-                AppExecutors.getInstance().mainThread().execute(() -> callback.onResult(0));
-                return;
-            }
-            DatabaseHelper dbHelper = new DatabaseHelper(context);
-            SQLiteDatabase db = dbHelper.getReadableDatabase();
-
-            String query = "SELECT COUNT(*) FROM " + RutinaEntry.TABLE_NAME +
-                    " WHERE " + RutinaEntry.COLUMN_CORREO + " = ?";
-            Cursor cursor = db.rawQuery(query, new String[]{u.getCorreo()});
-
-            int totalCalculado = 0;
-            if (cursor.moveToFirst()) {
-                totalCalculado = cursor.getInt(0);
-            }
-            cursor.close();
-            db.close();
-
-            final int totalFinal = totalCalculado;
-            AppExecutors.getInstance().mainThread().execute(() -> callback.onResult(totalFinal));
-        });
+        consultar(context, 0,
+                (db, correo) -> (int) DatabaseUtils.queryNumEntries(db, RutinaEntry.TABLE_NAME,
+                        RutinaEntry.COLUMN_CORREO + " = ?", new String[]{correo}),
+                callback::onResult);
     }
 
     /**
-     * Filtra y contabiliza específicamente el progreso histórico en ejercicios de 'Sentadillas' en segundo plano.
+     * Suma las repeticiones realizadas en todas las sesiones del paciente.
      *
-     * @param context  Contexto de la aplicación.
-     * @param callback Callback para retornar el total de sentadillas en el hilo principal.
-     * @throws android.database.SQLException Si falla la consulta al cursor de SQLite.
+     * @param context  Contexto usado para abrir la base de datos.
+     * @param callback Recibe el total de repeticiones.
      */
-    public static void obtenerProgresoSentadillas(Context context, OnIntCallback callback) {
-        AppExecutors.getInstance().diskIO().execute(() -> {
-            Usuario u = UsuarioController.getUsuarioActual();
-            if (u == null) {
-                AppExecutors.getInstance().mainThread().execute(() -> callback.onResult(0));
-                return;
+    public static void obtenerRepeticionesTotales(Context context, OnIntCallback callback) {
+        consultar(context, 0, (db, correo) -> {
+            String sql = "SELECT COALESCE(SUM(" + RutinaEntry.COLUMN_REPETICIONES + "), 0) FROM "
+                    + RutinaEntry.TABLE_NAME + " WHERE " + RutinaEntry.COLUMN_CORREO + " = ?";
+            try (Cursor cursor = db.rawQuery(sql, new String[]{correo})) {
+                return cursor.moveToFirst() ? cursor.getInt(0) : 0;
             }
-            DatabaseHelper dbHelper = new DatabaseHelper(context);
-            SQLiteDatabase db = dbHelper.getReadableDatabase();
-
-            String query = "SELECT COUNT(*) FROM " + RutinaEntry.TABLE_NAME +
-                    " WHERE " + RutinaEntry.COLUMN_CORREO + " = ? AND " +
-                    RutinaEntry.COLUMN_TIPO + " = ?";
-            Cursor cursor = db.rawQuery(query, new String[]{u.getCorreo(), "Sentadillas"});
-
-            int sentadillasCalculadas = 0;
-            if (cursor.moveToFirst()) {
-                sentadillasCalculadas = cursor.getInt(0);
-            }
-            cursor.close();
-            db.close();
-
-            final int sentadillasFinal = sentadillasCalculadas;
-            AppExecutors.getInstance().mainThread().execute(() -> callback.onResult(sentadillasFinal));
-        });
+        }, callback::onResult);
     }
 
     /**
-     * Ejecuta el algoritmo de cálculo de adherencia al tratamiento comparando
-     * los días de racha del paciente contra el total de días naturales del mes en curso.
+     * Calcula la racha de días consecutivos con al menos una sesión. La racha sigue vigente si
+     * el paciente entrenó hoy o ayer; si el último entrenamiento fue antes, vale cero.
      *
-     * @param context  Contexto de la aplicación.
-     * @param callback Callback para retornar el porcentaje de adherencia en el hilo principal.
+     * @param context  Contexto usado para abrir la base de datos.
+     * @param callback Recibe la cantidad de días consecutivos.
+     */
+    public static void obtenerDiasDeRacha(Context context, OnIntCallback callback) {
+        consultar(context, 0, (db, correo) -> {
+            SimpleDateFormat formato = new SimpleDateFormat(FORMATO_FECHA, Locale.US);
+            Calendar esperado = Calendar.getInstance();
+            String fechaEsperada = formato.format(esperado.getTime());
+            boolean primero = true;
+            int racha = 0;
+            try (Cursor cursor = db.query(true, RutinaEntry.TABLE_NAME,
+                    new String[]{RutinaEntry.COLUMN_FECHA},
+                    RutinaEntry.COLUMN_CORREO + " = ?", new String[]{correo},
+                    null, null, RutinaEntry.COLUMN_FECHA + " DESC", String.valueOf(LIMITE_DIAS_RACHA))) {
+                while (cursor.moveToNext()) {
+                    String fecha = cursor.getString(0);
+                    if (primero && !fecha.equals(fechaEsperada)) {
+                        esperado.add(Calendar.DAY_OF_YEAR, -1);
+                        fechaEsperada = formato.format(esperado.getTime());
+                    }
+                    primero = false;
+                    if (!fecha.equals(fechaEsperada)) {
+                        break;
+                    }
+                    racha++;
+                    esperado.add(Calendar.DAY_OF_YEAR, -1);
+                    fechaEsperada = formato.format(esperado.getTime());
+                }
+            }
+            return racha;
+        }, callback::onResult);
+    }
+
+    /**
+     * Calcula la adherencia del mes en curso: días con sesión dividido por los días transcurridos
+     * del mes (hoy incluido), expresado en porcentaje y limitado a 100.
+     *
+     * @param context  Contexto usado para abrir la base de datos.
+     * @param callback Recibe el porcentaje de adherencia.
      */
     public static void obtenerPorcentajeAdherenciaMensual(Context context, OnIntCallback callback) {
-        obtenerDiasDeRacha(context, diasConectados -> {
-            if (diasConectados == 0) {
-                callback.onResult(0);
-                return;
+        consultar(context, 0, (db, correo) -> {
+            Calendar hoy = Calendar.getInstance();
+            String prefijo = new SimpleDateFormat(FORMATO_MES, Locale.US).format(hoy.getTime()) + "%";
+            long diasConSesion = contarDiasDistintos(db, correo, prefijo);
+            int diasTranscurridos = hoy.get(Calendar.DAY_OF_MONTH);
+            return Math.min(100, (int) (diasConSesion * 100 / diasTranscurridos));
+        }, callback::onResult);
+    }
+
+    /**
+     * Obtiene las fechas del mes en curso en que el paciente realizó al menos una sesión.
+     *
+     * @param context  Contexto usado para abrir la base de datos.
+     * @param callback Recibe el conjunto de fechas con formato yyyy-MM-dd.
+     */
+    public static void obtenerFechasDelMes(Context context, OnFechasCallback callback) {
+        ProgresoController.<Set<String>>consultar(context, new HashSet<String>(), (db, correo) -> {
+            Set<String> fechas = new HashSet<>();
+            String prefijo = new SimpleDateFormat(FORMATO_MES, Locale.US).format(Calendar.getInstance().getTime()) + "%";
+            try (Cursor cursor = db.query(true, RutinaEntry.TABLE_NAME,
+                    new String[]{RutinaEntry.COLUMN_FECHA},
+                    RutinaEntry.COLUMN_CORREO + " = ? AND " + RutinaEntry.COLUMN_FECHA + " LIKE ?",
+                    new String[]{correo, prefijo}, null, null, null, null)) {
+                while (cursor.moveToNext()) {
+                    fechas.add(cursor.getString(0));
+                }
             }
+            return fechas;
+        }, callback::onFechas);
+    }
 
-            java.util.Calendar cal = java.util.Calendar.getInstance();
-            int diasEnElMes = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH);
+    /**
+     * Cuenta los días distintos con sesión cuya fecha coincide con un patrón LIKE.
+     *
+     * @param db      Base de datos abierta.
+     * @param correo  Correo del paciente.
+     * @param prefijo Patrón LIKE de la fecha, por ejemplo "2026-12-%".
+     * @return Cantidad de días distintos con al menos una sesión.
+     */
+    private static long contarDiasDistintos(SQLiteDatabase db, String correo, String prefijo) {
+        String sql = "SELECT COUNT(DISTINCT " + RutinaEntry.COLUMN_FECHA + ") FROM " + RutinaEntry.TABLE_NAME
+                + " WHERE " + RutinaEntry.COLUMN_CORREO + " = ? AND " + RutinaEntry.COLUMN_FECHA + " LIKE ?";
+        try (Cursor cursor = db.rawQuery(sql, new String[]{correo, prefijo})) {
+            return cursor.moveToFirst() ? cursor.getLong(0) : 0L;
+        }
+    }
 
-            int porcentaje = Math.min(100, (int) (((float) diasConectados / diasEnElMes) * 100));
-            callback.onResult(porcentaje);
+    /**
+     * Ejecuta una consulta en el hilo de disco y entrega el resultado en el hilo principal.
+     * Si no hay un usuario con sesión activa entrega de inmediato el valor por defecto.
+     *
+     * @param context     Contexto usado para abrir la base de datos.
+     * @param porDefecto  Valor a entregar cuando no hay usuario o la consulta falla.
+     * @param consulta    Consulta a ejecutar sobre la base de datos.
+     * @param entrega     Receptor del resultado.
+     * @param <T>         Tipo del resultado.
+     */
+    private static <T> void consultar(Context context, T porDefecto, Consulta<T> consulta, Entrega<T> entrega) {
+        Usuario usuario = UsuarioController.getUsuarioActual();
+        if (usuario == null || usuario.getCorreo() == null) {
+            entrega.entregar(porDefecto);
+            return;
+        }
+        Context contextoApp = context.getApplicationContext();
+        String correo = usuario.getCorreo();
+        AppExecutors.getInstance().diskIO().execute(() -> {
+            T calculado = porDefecto;
+            SQLiteDatabase db = new DatabaseHelper(contextoApp).getReadableDatabase();
+            try {
+                calculado = consulta.ejecutar(db, correo);
+            } catch (SQLiteException e) {
+                Log.e(TAG, "No se pudo consultar el historial", e);
+            } finally {
+                db.close();
+            }
+            final T resultado = calculado;
+            AppExecutors.getInstance().mainThread().execute(() -> entrega.entregar(resultado));
         });
     }
 }
