@@ -7,7 +7,6 @@ import android.view.WindowManager;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import android.content.Intent;
@@ -28,6 +27,7 @@ public class SesionesActivity extends ActividadAutenticada implements SesionAdap
     private SesionAdapter adaptador;
     private TextView txtVacio;
     private List<Sesion> sesionesActuales = new ArrayList<>();
+    private IndicadorCarga indicador;
 
     /**
      * Inicializa la lista, el botón de volver y el mensaje de lista vacía.
@@ -43,6 +43,7 @@ public class SesionesActivity extends ActividadAutenticada implements SesionAdap
         }
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_sesiones);
+        indicador = new IndicadorCarga(this);
 
         txtVacio = findViewById(R.id.txt_sesiones_vacio);
         RecyclerView lista = findViewById(R.id.lista_sesiones);
@@ -60,14 +61,18 @@ public class SesionesActivity extends ActividadAutenticada implements SesionAdap
     @Override
     protected void onResume() {
         super.onResume();
-        cargarSesiones();
+        if (adaptador != null) {
+            cargarSesiones();
+        }
     }
 
     /**
      * Lee las sesiones desde SQLite en segundo plano y actualiza la lista y el mensaje de vacío.
      */
     private void cargarSesiones() {
+        indicador.mostrar();
         SesionController.listarSesiones(this, sesiones -> {
+            indicador.ocultar();
             sesionesActuales = sesiones;
             adaptador.setSesiones(sesiones);
             txtVacio.setVisibility(sesiones.isEmpty() ? View.VISIBLE : View.GONE);
