@@ -1,6 +1,7 @@
 package com.example.kinapp.vista;
 
 import android.Manifest;
+import android.animation.ObjectAnimator;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
@@ -8,15 +9,14 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.View;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -30,6 +30,7 @@ import com.example.kinapp.controlador.RutinaController;
 import com.example.kinapp.modelo.RutinaAsignada;
 import com.google.firebase.database.ValueEventListener;
 import com.example.kinapp.controlador.EspecialistaController;
+import com.example.kinapp.controlador.ProgresoController;
 
 /**
  * Actividad principal del panel de control de la aplicación.
@@ -39,6 +40,7 @@ import com.example.kinapp.controlador.EspecialistaController;
 public class PanelActivity extends ActividadAutenticada {
 
     private static final int REQUEST_NOTIFICATION_PERMISSION = 101;
+    private static final long TIEMPO_ESPERA_RUTINA_MS = 4000L;
     private BottomNavigationView bottomNav;
     private TextView txtNombreUsuario;
     private TextView txtTituloRutina;
@@ -51,6 +53,10 @@ public class PanelActivity extends ActividadAutenticada {
     private LinearLayout btnMensajes;
     private ValueEventListener oyenteRutina;
     private RutinaAsignada rutinaActiva;
+    private TextView txtRacha;
+    private final Handler manejador = new Handler(Looper.getMainLooper());
+    private ObjectAnimator pulsoCarga;
+    private boolean rutinaCargada = false;
 
     /**
      * Inicializa los componentes visuales, recupera la sesión del usuario actual
@@ -76,8 +82,13 @@ public class PanelActivity extends ActividadAutenticada {
         btnProgreso = findViewById(R.id.btn_progreso_grid);
         btnCamara = findViewById(R.id.btn_camara_grid);
         btnMensajes = findViewById(R.id.btn_mensajes_grid);
+        txtRacha = findViewById(R.id.txt_racha);
 
-        mostrarRutina(null);
+        if (savedInstanceState == null) {
+            Animaciones.entradaEscalonada(btnCatalogo, btnProgreso, btnCamara, btnMensajes);
+        }
+
+        iniciarCargaDeRutina();
 
         Usuario u = UsuarioController.getUsuarioActual();
         if (u != null) {
@@ -91,34 +102,10 @@ public class PanelActivity extends ActividadAutenticada {
         btnCamara.setOnClickListener(v -> abrirCalibracion());
         btnComenzarTerapia.setOnClickListener(v -> abrirCalibracion());
 
-        btnProgreso.setOnClickListener(v -> {
-            startActivity(new Intent(PanelActivity.this, ProgresoActivity.class));
-            overridePendingTransition(0, 0);
-        });
+        btnProgreso.setOnClickListener(v -> NavegacionInferior.abrir(this, ProgresoActivity.class));
 
         bottomNav = findViewById(R.id.barra_navegacion_panel);
-        bottomNav.setSelectedItemId(R.id.nav_inicio);
-
-        bottomNav.setOnItemSelectedListener(item -> {
-            int itemId = item.getItemId();
-
-            if (itemId == R.id.nav_inicio) {
-                return true;
-            } else if (itemId == R.id.nav_rutinas) {
-                startActivity(new Intent(PanelActivity.this, RutinasActivity.class));
-                overridePendingTransition(0, 0);
-                return true;
-            } else if (itemId == R.id.nav_progreso) {
-                startActivity(new Intent(PanelActivity.this, ProgresoActivity.class));
-                overridePendingTransition(0, 0);
-                return true;
-            } else if (itemId == R.id.nav_perfil) {
-                startActivity(new Intent(PanelActivity.this, PerfilActivity.class));
-                overridePendingTransition(0, 0);
-                return true;
-            }
-            return false;
-        });
+        NavegacionInferior.configurar(this, bottomNav, R.id.nav_inicio);
     }
 
     /**
@@ -211,9 +198,11 @@ public class PanelActivity extends ActividadAutenticada {
         Usuario u = UsuarioController.getUsuarioActual();
         if (u != null) {
             oyenteRutina = RutinaController.escucharRutinaActiva(u.getUid(), rutina -> {
+                finalizarCargaDeRutina();
                 rutinaActiva = rutina;
                 mostrarRutina(rutina);
             });
+            ProgresoController.obtenerDiasDeRacha(this, racha -> txtRacha.setText(textoDeRacha(racha)));
         }
     }
 
@@ -256,5 +245,52 @@ public class PanelActivity extends ActividadAutenticada {
             intent.putExtra(RutinaAsignada.EXTRA_RUTINA_ID, rutinaActiva.getId());
         }
         startActivity(intent);
+    }
+
+    /**
+     * Muestra un estado de carga en la tarjeta de rutina mientras Firebase responde. Si la
+     * respuesta tarda más de unos segundos (por ejemplo, sin conexión) vuelve a la rutina libre.
+     */
+    private void iniciarCargaDeRutina() {
+        txtTituloRutina.setText("Buscando tu rutina");
+        txtInfoRutina.setText("");
+        pulsoCarga = Animaciones.iniciarPulsoCarga(txtTituloRutina);
+        manejador.postDelayed(() -> {
+            if (!rutinaCargada) {
+                finalizarCargaDeRutina();
+                mostrarRutina(null);
+            }
+        }, TIEMPO_ESPERA_RUTINA_MS);
+    }
+
+    /**
+     * Detiene el latido de carga de la tarjeta de rutina y registra que ya hubo una respuesta.
+     */
+    private void finalizarCargaDeRutina() {
+        rutinaCargada = true;
+        Animaciones.detenerPulsoCarga(pulsoCarga, txtTituloRutina);
+        pulsoCarga = null;
+    }
+
+    /**
+     * Redacta el mensaje de constancia según los días consecutivos entrenados.
+     *
+     * @param racha Días consecutivos con al menos una sesión.
+     * @return Texto motivacional para el panel.
+     */
+    private String textoDeRacha(int racha) {
+        if (racha <= 0) {
+            return "Haz tu rutina hoy y empieza una racha";
+        }
+        return racha == 1 ? "1 día seguido de constancia" : racha + " días seguidos de constancia";
+    }
+
+    /**
+     * Cancela las tareas pendientes del manejador para no tocar vistas de una pantalla destruida.
+     */
+    @Override
+    protected void onDestroy() {
+        manejador.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 }
