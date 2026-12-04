@@ -148,21 +148,10 @@
 
                     <GridLayout
                         android:id="@+id/grid_calendario"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="16dp"
                         android:columnCount="7">
-
-                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
-                        <ImageView android:importantForAccessibility="no" android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="4dp" android:background="#E0E0E0" />
                     </GridLayout>
 
                     <LinearLayout
@@ -171,7 +160,7 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <View android:layout_width="12dp" android:layout_height="12dp" />
+                        <View android:layout_width="12dp" android:layout_height="12dp" android:background="@drawable/bg_dia_completado" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -180,7 +169,7 @@
                             android:text="Completado"
                             android:textSize="12sp" />
 
-                        <View android:layout_width="12dp" android:layout_height="12dp" />
+                        <View android:layout_width="12dp" android:layout_height="12dp" android:background="@drawable/bg_dia_omitido" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -189,7 +178,7 @@
                             android:text="Omitido"
                             android:textSize="12sp" />
 
-                        <View android:layout_width="12dp" android:layout_height="12dp" />
+                        <View android:layout_width="12dp" android:layout_height="12dp" android:background="@drawable/bg_dia_hoy" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -204,13 +193,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                android:text="Avance por trayectoria"
+                android:text="Meta de sentadillas"
                 android:textSize="16sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
                 android:orientation="vertical">
 
                 <LinearLayout
@@ -224,52 +212,18 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:textSize="14sp"
-                        android:text="Rotación de hombro" />
+                        android:text="Sentadillas realizadas" />
 
                     <TextView
-                        android:id="@+id/txt_progreso_hombro"
+                        android:id="@+id/txt_progreso_sentadillas"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textSize="14sp"
-                        tools:text="0/15" />
+                        tools:text="12/50" />
                 </LinearLayout>
 
                 <ProgressBar
-                    android:id="@+id/pb_hombro"
-                    style="?android:attr/progressBarStyleHorizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    tools:progress="0" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:textSize="14sp"
-                        android:text="Sentadillas asistidas" />
-
-                    <TextView
-                        android:id="@+id/txt_progreso_rodilla"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textSize="14sp"
-                        tools:text="0/20" />
-                </LinearLayout>
-
-                <ProgressBar
-                    android:id="@+id/pb_rodilla"
+                    android:id="@+id/pb_sentadillas"
                     style="?android:attr/progressBarStyleHorizontal"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
