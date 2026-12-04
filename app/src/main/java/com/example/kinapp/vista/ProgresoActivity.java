@@ -1,45 +1,50 @@
 package com.example.kinapp.vista;
 
-import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
-import android.view.View;
+import android.view.Gravity;
+import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.kinapp.R;
 import com.example.kinapp.controlador.ProgresoController;
 import com.example.kinapp.controlador.UsuarioController;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.example.kinapp.R;
 
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Set;
 
 /**
- * Actividad encargada de visualizar las métricas de rendimiento,
- * racha de días, porcentaje de adherencia y progreso detallado por ejercicio del paciente.
+ * Pantalla de progreso del paciente. Muestra la adherencia del mes, la racha de días
+ * consecutivos, las sesiones totales, un calendario real del mes en curso y la barra de avance
+ * hacia la siguiente meta de sentadillas. Todos los datos provienen del historial en SQLite.
  */
 public class ProgresoActivity extends ActividadAutenticada {
 
-    private ImageView btnVolver;
+    private static final int TOTAL_CONSULTAS = 5;
+    private static final int COLUMNAS_CALENDARIO = 7;
+
     private TextView txtAdherencia;
     private TextView txtRacha;
     private TextView txtSesiones;
     private TextView txtMesActual;
-    private TextView txtProgresoHombro;
-    private ProgressBar pbHombro;
-    private TextView txtProgresoRodilla;
-    private ProgressBar pbRodilla;
-    private BottomNavigationView bottomNav;
+    private TextView txtProgresoSentadillas;
+    private ProgressBar pbSentadillas;
+    private GridLayout gridCalendario;
+    private IndicadorCarga indicador;
+    private int consultasPendientes;
+    private boolean inicializada = false;
 
     /**
-     * Inicializa los componentes visuales de la vista de progreso, configura la barra de navegación
-     * y dispara la carga asíncrona de las métricas desde la base de datos.
+     * Enlaza las vistas, configura la navegación y crea el indicador de carga.
+     * Si no hay sesión activa no hace nada: la clase base restaura la sesión o vuelve al login.
      *
-     * @param savedInstanceState Estado guardado previo de la actividad.
-     * @throws android.view.InflateException Si ocurre un error al cargar el diseño XML.
+     * @param savedInstanceState Estado guardado de la Activity, o null en la primera creación.
      */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,84 +54,179 @@ public class ProgresoActivity extends ActividadAutenticada {
         }
         setContentView(R.layout.activity_progreso);
 
-        btnVolver = findViewById(R.id.btn_volver_progreso);
         txtAdherencia = findViewById(R.id.txt_adherencia_val);
         txtRacha = findViewById(R.id.txt_racha_val);
         txtSesiones = findViewById(R.id.txt_sesiones_val);
         txtMesActual = findViewById(R.id.txt_mes_actual);
-        txtProgresoHombro = findViewById(R.id.txt_progreso_hombro);
-        pbHombro = findViewById(R.id.pb_hombro);
-        txtProgresoRodilla = findViewById(R.id.txt_progreso_rodilla);
-        pbRodilla = findViewById(R.id.pb_rodilla);
-        bottomNav = findViewById(R.id.barra_navegacion_progreso);
+        txtProgresoSentadillas = findViewById(R.id.txt_progreso_sentadillas);
+        pbSentadillas = findViewById(R.id.pb_sentadillas);
+        gridCalendario = findViewById(R.id.grid_calendario);
+        ImageView btnVolver = findViewById(R.id.btn_volver_progreso);
+        BottomNavigationView barra = findViewById(R.id.barra_navegacion_progreso);
 
-        cargarDatosReales();
+        indicador = new IndicadorCarga(this);
+        btnVolver.setOnClickListener(v -> NavegacionInferior.abrir(this, PanelActivity.class));
+        NavegacionInferior.configurar(this, barra, R.id.nav_progreso);
+        inicializada = true;
+    }
 
-        btnVolver.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(ProgresoActivity.this, PanelActivity.class));
-                overridePendingTransition(0, 0);
-                finish();
-            }
+    /**
+     * Recarga las estadísticas cada vez que la pantalla vuelve a ser visible, de modo que una
+     * sesión recién guardada se refleje de inmediato.
+     */
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (inicializada) {
+            cargarEstadisticas();
+        }
+    }
+
+    /**
+     * Lanza las cinco consultas del historial y muestra el indicador de carga hasta que todas
+     * hayan respondido. Cada resultado se anima al llegar.
+     */
+    private void cargarEstadisticas() {
+        txtMesActual.setText(nombreDelMes());
+        consultasPendientes = TOTAL_CONSULTAS;
+        indicador.mostrar();
+
+        ProgresoController.obtenerSesionesTotales(this, total -> {
+            Animaciones.contarHasta(txtSesiones, total, "");
+            terminarConsulta();
         });
-
-        bottomNav.setSelectedItemId(R.id.nav_progreso);
-
-        bottomNav.setOnItemSelectedListener(item -> {
-            int itemId = item.getItemId();
-
-            if (itemId == R.id.nav_progreso) {
-                return true;
-            } else if (itemId == R.id.nav_inicio) {
-                startActivity(new Intent(ProgresoActivity.this, PanelActivity.class));
-                overridePendingTransition(0, 0);
-                finish();
-                return true;
-            } else if (itemId == R.id.nav_rutinas) {
-                startActivity(new Intent(ProgresoActivity.this, RutinasActivity.class));
-                overridePendingTransition(0, 0);
-                finish();
-                return true;
-            } else if (itemId == R.id.nav_perfil) {
-                startActivity(new Intent(ProgresoActivity.this, PerfilActivity.class));
-                overridePendingTransition(0, 0);
-                finish();
-                return true;
-            }
-            return false;
+        ProgresoController.obtenerDiasDeRacha(this, racha -> {
+            Animaciones.contarHasta(txtRacha, racha, "");
+            terminarConsulta();
+        });
+        ProgresoController.obtenerPorcentajeAdherenciaMensual(this, porcentaje -> {
+            Animaciones.contarHasta(txtAdherencia, porcentaje, "%");
+            terminarConsulta();
+        });
+        ProgresoController.obtenerRepeticionesTotales(this, repeticiones -> {
+            int meta = ProgresoController.calcularSiguienteMeta(repeticiones);
+            txtProgresoSentadillas.setText(repeticiones + "/" + meta);
+            Animaciones.rellenarProgreso(pbSentadillas, meta, repeticiones);
+            terminarConsulta();
+        });
+        ProgresoController.obtenerFechasDelMes(this, fechas -> {
+            construirCalendario(fechas);
+            terminarConsulta();
         });
     }
 
     /**
-     * Consulta de forma asíncrona los datos de rendimiento desde el controlador
-     * y actualiza los componentes de texto y barras de progreso en la interfaz de usuario.
+     * Descuenta una consulta terminada y oculta el indicador cuando ya no queda ninguna.
      */
-    private void cargarDatosReales() {
-        String nombreMes = new SimpleDateFormat("MMMM yyyy", new Locale("es", "ES")).format(new Date());
-        String mesCapitalizado = nombreMes.substring(0, 1).toUpperCase() + nombreMes.substring(1);
-        txtMesActual.setText(mesCapitalizado);
+    private void terminarConsulta() {
+        consultasPendientes--;
+        if (consultasPendientes <= 0) {
+            indicador.ocultar();
+        }
+    }
 
-        ProgresoController.obtenerSesionesTotales(this, sesionesTotales -> {
-            txtSesiones.setText(String.valueOf(sesionesTotales));
-        });
+    /**
+     * Da formato al mes y año actuales en español, con la primera letra en mayúscula.
+     *
+     * @return Texto como "Diciembre 2026".
+     */
+    private String nombreDelMes() {
+        Locale espanol = Locale.forLanguageTag("es-CL");
+        String texto = new SimpleDateFormat("MMMM yyyy", espanol).format(new Date());
+        return texto.substring(0, 1).toUpperCase(espanol) + texto.substring(1);
+    }
 
-        ProgresoController.obtenerDiasDeRacha(this, diasRacha -> {
-            txtRacha.setText(String.valueOf(diasRacha));
-        });
+    /**
+     * Dibuja el calendario del mes en curso comenzando en lunes. Los días con sesión se rellenan,
+     * el día de hoy se resalta con un contorno y los días omitidos (posteriores a la primera
+     * sesión del mes y anteriores a hoy) se muestran atenuados.
+     *
+     * @param fechasConSesion Fechas del mes con al menos una sesión, con formato yyyy-MM-dd.
+     */
+    private void construirCalendario(Set<String> fechasConSesion) {
+        gridCalendario.removeAllViews();
+        gridCalendario.setColumnCount(COLUMNAS_CALENDARIO);
+        int colorTexto = ColoresTema.resolver(this, com.google.android.material.R.attr.colorOnSurface, Color.DKGRAY);
+        int colorSobrePrimario = ColoresTema.resolver(this, com.google.android.material.R.attr.colorOnPrimary, Color.WHITE);
 
-        ProgresoController.obtenerPorcentajeAdherenciaMensual(this, adherencia -> {
-            txtAdherencia.setText(adherencia + "%");
-        });
+        String[] iniciales = {"L", "M", "M", "J", "V", "S", "D"};
+        for (String inicial : iniciales) {
+            gridCalendario.addView(crearCelda(inicial, colorTexto, 0, true));
+        }
 
-        ProgresoController.obtenerProgresoSentadillas(this, sentadillasRestantes -> {
-            txtProgresoRodilla.setText(sentadillasRestantes + "/20");
-            pbRodilla.setMax(20);
-            pbRodilla.setProgress(sentadillasRestantes);
-        });
+        Calendar hoy = Calendar.getInstance();
+        int diaHoy = hoy.get(Calendar.DAY_OF_MONTH);
+        int diasDelMes = hoy.getActualMaximum(Calendar.DAY_OF_MONTH);
+        Calendar primerDia = (Calendar) hoy.clone();
+        primerDia.set(Calendar.DAY_OF_MONTH, 1);
+        int desplazamiento = (primerDia.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+        String prefijo = new SimpleDateFormat("yyyy-MM-", Locale.US).format(hoy.getTime());
 
-        txtProgresoHombro.setText("0/15");
-        pbHombro.setMax(15);
-        pbHombro.setProgress(0);
+        int primerDiaConSesion = diasDelMes + 1;
+        for (int dia = 1; dia <= diasDelMes; dia++) {
+            if (fechasConSesion.contains(prefijo + String.format(Locale.US, "%02d", dia))) {
+                primerDiaConSesion = dia;
+                break;
+            }
+        }
+
+        for (int i = 0; i < desplazamiento; i++) {
+            gridCalendario.addView(crearCelda("", colorTexto, 0, false));
+        }
+        for (int dia = 1; dia <= diasDelMes; dia++) {
+            boolean completado = fechasConSesion.contains(prefijo + String.format(Locale.US, "%02d", dia));
+            int fondo = 0;
+            int color = colorTexto;
+            if (completado) {
+                fondo = R.drawable.bg_dia_completado;
+                color = colorSobrePrimario;
+            } else if (dia == diaHoy) {
+                fondo = R.drawable.bg_dia_hoy;
+            } else if (dia < diaHoy && dia > primerDiaConSesion) {
+                fondo = R.drawable.bg_dia_omitido;
+            }
+            gridCalendario.addView(crearCelda(String.valueOf(dia), color, fondo, false));
+        }
+    }
+
+    /**
+     * Crea una celda del calendario centrada en su columna.
+     *
+     * @param texto         Texto de la celda: inicial del día de la semana o número del día.
+     * @param colorTexto    Color del texto.
+     * @param recursoFondo  Drawable de fondo, o 0 si la celda no lleva fondo.
+     * @param esCabecera    true si es una celda de encabezado con la inicial del día.
+     * @return Vista lista para agregarse a la grilla.
+     */
+    private TextView crearCelda(String texto, int colorTexto, int recursoFondo, boolean esCabecera) {
+        TextView celda = new TextView(this);
+        celda.setText(texto);
+        celda.setGravity(Gravity.CENTER);
+        celda.setTextSize(esCabecera ? 11 : 12);
+        celda.setTextColor(colorTexto);
+        if (esCabecera) {
+            celda.setAlpha(0.6f);
+        }
+        if (recursoFondo != 0) {
+            celda.setBackgroundResource(recursoFondo);
+        }
+        GridLayout.LayoutParams parametros = new GridLayout.LayoutParams(
+                GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f));
+        parametros.width = dp(34);
+        parametros.height = dp(34);
+        parametros.setGravity(Gravity.CENTER);
+        parametros.setMargins(dp(2), dp(2), dp(2), dp(2));
+        celda.setLayoutParams(parametros);
+        return celda;
+    }
+
+    /**
+     * Convierte dp a píxeles según la densidad de la pantalla.
+     *
+     * @param valor Medida en dp.
+     * @return Medida en píxeles.
+     */
+    private int dp(int valor) {
+        return Math.round(valor * getResources().getDisplayMetrics().density);
     }
 }
