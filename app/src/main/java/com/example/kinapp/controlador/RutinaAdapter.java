@@ -4,93 +4,115 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
+
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
+
 import com.example.kinapp.R;
-import com.example.kinapp.modelo.Rutina;
+import com.example.kinapp.modelo.RutinaAsignada;
+
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Este es un adaptador personalizado para gestionar y poblar el RecyclerView del catálogo de ejercicios.
- * Actúa como puente entre la fuente de datos (lista de objetos Rutina)
- * y la interfaz visual (item_rutina.xml), optimizando el reciclaje de vistas en memoria.
+ * Adaptador del RecyclerView de la pantalla de rutinas. Actúa como puente entre la lista de
+ * rutinas asignadas por el especialista (objetos RutinaAsignada) y la fila visual item_rutina.xml,
+ * reciclando las vistas para mantener un desplazamiento fluido.
  */
 public class RutinaAdapter extends RecyclerView.Adapter<RutinaAdapter.ViewHolder> {
 
-    private List<Rutina> listaRutinas;
+    private static final float OPACIDAD_COMPLETADA = 0.6f;
 
     /**
-     * Inicializa el adaptador con la colección de rutinas a mostrar.
-     *
-     * @param listaRutinas Lista de objetos de tipo Rutina que contienen la información
-     *                     (título y descripción) a renderizar en pantalla.
+     * Receptor de los toques sobre una fila de la lista.
      */
-    public RutinaAdapter(List<Rutina> listaRutinas) {
-        this.listaRutinas = listaRutinas;
+    public interface OnRutinaListener {
+        /**
+         * Se invoca cuando el usuario toca una rutina.
+         *
+         * @param rutina Rutina asignada que se tocó.
+         */
+        void onRutinaSeleccionada(RutinaAsignada rutina);
     }
 
+    private final List<RutinaAsignada> rutinas = new ArrayList<>();
+    private final OnRutinaListener oyente;
 
     /**
-     * Esto es invocado automáticamente por el LayoutManager para crear nuevas vistas
-     * solo cuando no hay suficientes vistas recicladas disponibles.
-     * Infla el archivo XML 'item_rutina.xml' para darle estructura a la fila.
+     * Crea el adaptador con una lista vacía; los datos se cargan con setRutinas().
      *
-     * @param parent  El ViewGroup al que se añadirá la nueva vista.
-     * @param viewType Entero que representa el tipo de vista de la nueva fila.
-     * @return ViewHolder Instancia contenedora de las referencias a los TextViews inflados.
+     * @param oyente Receptor de los toques sobre las filas.
      */
+    public RutinaAdapter(OnRutinaListener oyente) {
+        this.oyente = oyente;
+    }
 
+    /**
+     * Reemplaza el contenido de la lista y refresca la pantalla.
+     *
+     * @param nuevas Rutinas a mostrar, en el orden en que deben aparecer.
+     */
+    public void setRutinas(List<RutinaAsignada> nuevas) {
+        rutinas.clear();
+        rutinas.addAll(nuevas);
+        notifyDataSetChanged();
+    }
+
+    /**
+     * Crea una fila nueva inflando item_rutina.xml. El LayoutManager lo invoca solo cuando no
+     * hay vistas recicladas disponibles.
+     *
+     * @param parent   ViewGroup al que se añadirá la fila.
+     * @param viewType Tipo de vista de la fila.
+     * @return ViewHolder con las referencias a los textos de la fila.
+     */
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_rutina, parent, false);
-        return new ViewHolder(view);
+        View vista = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_rutina, parent, false);
+        return new ViewHolder(vista);
     }
 
     /**
-     * Reemplaza o asigna el contenido de los TextViews de una fila específica
-     * con los datos de la lista en la posición indicada.
-     * También adjunta eventos táctiles al contenedor principal de la fila.
+     * Asigna a una fila los datos de la rutina en la posición indicada. Las rutinas completadas
+     * se muestran atenuadas.
      *
-     * @param holder   El contenedor ViewHolder que debe ser actualizado con nuevos datos.
-     * @param position Índice del elemento dentro de la lista de rutinas que se está renderizando.
+     * @param holder   Contenedor de la fila que se actualiza.
+     * @param position Posición de la rutina dentro de la lista.
      */
-
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        Rutina rutina = listaRutinas.get(position);
-        holder.txtTitulo.setText(rutina.getTitulo());
-        holder.txtDesc.setText(rutina.getDescripcion());
-
-        holder.itemView.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Toast.makeText(v.getContext(), "Funcionalidad en desarrollo", Toast.LENGTH_SHORT).show();
-            }
-        });
+        RutinaAsignada rutina = rutinas.get(position);
+        String estado = rutina.esPendiente() ? "pendiente" : "completada";
+        holder.txtTitulo.setText(rutina.getEjercicio());
+        holder.txtDesc.setText(rutina.getRepeticiones() + " repeticiones, " + estado);
+        holder.itemView.setAlpha(rutina.esPendiente() ? 1f : OPACIDAD_COMPLETADA);
+        holder.itemView.setOnClickListener(v -> oyente.onRutinaSeleccionada(rutina));
     }
 
     /**
-     * Informa al RecyclerView la cantidad total de elementos que debe renderizar.
+     * Informa al RecyclerView cuántas filas debe mostrar.
      *
-     * @return int Tamaño actual de la lista de rutinas.
+     * @return Cantidad de rutinas en la lista.
      */
-
     @Override
     public int getItemCount() {
-        return listaRutinas.size();
+        return rutinas.size();
     }
 
     /**
-     * Clase interna que implementa el patrón ViewHolder para mejorar el rendimiento.
-     * Almacena referencias estáticas a las vistas de cada elemento de la lista,
-     * evitando llamadas costosas a findViewById() durante el desplazamiento vertical.
+     * Patrón ViewHolder: guarda las referencias a las vistas de una fila para evitar llamadas
+     * repetidas a findViewById() durante el desplazamiento.
      */
     public static class ViewHolder extends RecyclerView.ViewHolder {
-        public TextView txtTitulo;
-        public TextView txtDesc;
+        final TextView txtTitulo;
+        final TextView txtDesc;
 
+        /**
+         * Enlaza los textos de la fila.
+         *
+         * @param itemView Vista raíz de la fila inflada.
+         */
         public ViewHolder(View itemView) {
             super(itemView);
             txtTitulo = itemView.findViewById(R.id.txt_item_titulo);
